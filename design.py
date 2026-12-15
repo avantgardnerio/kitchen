@@ -26,6 +26,7 @@ Changes so far (Brent, 2026-12-14):
      Brent, 2026-12-14), a stainless sink bowl, and the fridge's four doors and handles.
  17. A quartz backsplash from the counters up to the wall cabinets, window sills and hood.
  18. Fillers at both inside corners and beside the fridge, so doors and pulls clear what's next to them.
+ 19. A tall pull-down faucet behind the sink (Rachel's pick: high arc, weighted pull-down sprayer).
 
 Finishes (Rachel's "Kitchen colors" doc, 2026-12-14): white shaker uppers, wood shaker lowers, white
 quartz with a little sparkle, solid oak floor finished in place, creamy light-yellow walls, rounded
@@ -85,7 +86,9 @@ SEAT = (0.55, 0.45, 0.35)       # the bench's color
 QUARTZ = (0.93, 0.93, 0.91)
 CREAM = (0.96, 0.91, 0.72)      # walls
 
-SINK = (33.0, 19.0, 9.0, 3.0)   # bowl width, front-to-back, depth, setback from the wall   [assumed: standard]
+SINK = (33.0, 19.0, 9.0, 4.0)   # bowl width, front-to-back, depth, setback from the wall   [assumed: standard]
+# The setback leaves 2 1/2" of counter in front of the bowl and 3 1/4" of deck behind it for the
+# faucet and air switch (Brent, 2026-12-15: 3" made the faucet too tight).
 SINK_X = (ex.WIN_R[0] + ex.WIN_R[1]) / 2
 
 REVEAL = 0.25             # cover to the edge of the flat ceiling                       [assumed]
@@ -231,6 +234,24 @@ for (a, b, z), nxt in zip(over, over[1:] + [(ex.COUNTER_X1, ex.COUNTER_X1, UPPER
         runs.append((b, nxt[0], max(z, nxt[2])))
 splash = [box(a, min(b, ex.COUNTER_X1), 0, -SPLASH_T, COUNTER_H, z) for a, b, z in runs if a < ex.COUNTER_X1]
 splash.append(box(0, SPLASH_T, -SPLASH_T, -(LEFT_RUN - FRIDGE_CUTOUT_W), COUNTER_H, UPPER_Z0))  # dining-side wall
+# Faucet: a post, a gooseneck arching over the bowl, the pull-down sprayer head hanging from its end
+# and a lever on the right. The counterweight hangs under the sink, out of sight. The disposal's air
+# switch sits on its left (Brent, 2026-12-15).                                      [approximate: typical]
+FAUCET_ARC_Z = 12.0       # counter to where the post turns into the arc
+FAUCET_REACH = 9.0        # post to the sprayer's center: the arc's diameter
+FAUCET_R, SPOUT_R, HEAD_R, HEAD_L = 1.1, 0.7, 0.85, 3.5
+AIR_SWITCH_R, AIR_SWITCH_H = 0.65, 0.375           # a low-profile button (Brent)
+AIR_SWITCH_DX = sink_w / 4                          # left of the faucet, halfway to the bowl's edge (Brent)
+faucet_y = -(SPLASH_T + sink_back) / 2              # centered on the deck behind the bowl
+arc_z, arc_r = COUNTER_H + FAUCET_ARC_Z, FAUCET_REACH / 2
+up = (Align.CENTER, Align.CENTER, Align.MIN)
+faucet = [Pos(SINK_X, faucet_y, COUNTER_H) * Cylinder(FAUCET_R, 1.5, align=up),             # base
+          Pos(SINK_X, faucet_y, COUNTER_H) * Cylinder(SPOUT_R, FAUCET_ARC_Z, align=up),     # post
+          (Pos(SINK_X, faucet_y - arc_r, arc_z) * Rot(0, 90, 0) * Torus(arc_r, SPOUT_R))
+          & box(SINK_X - 2, SINK_X + 2, 1, faucet_y - FAUCET_REACH - 2, arc_z, arc_z + arc_r + 2),  # gooseneck
+          Pos(SINK_X, faucet_y - FAUCET_REACH, arc_z - HEAD_L) * Cylinder(HEAD_R, HEAD_L, align=up),  # sprayer
+          box(SINK_X + SPOUT_R - 0.1, SINK_X + 3.5, faucet_y + 0.3, faucet_y - 0.3, COUNTER_H + 5, COUNTER_H + 5.6),  # lever
+          Pos(SINK_X - AIR_SWITCH_DX, faucet_y, COUNTER_H) * Cylinder(AIR_SWITCH_R, AIR_SWITCH_H, align=up)]  # air switch
 
 
 def parts(with_ceiling=True):
@@ -244,6 +265,7 @@ def parts(with_ceiling=True):
         part("base cabinets", bases + [island_base], WOOD),
         part("island back drywall", island_back, CREAM),
         part("sink", sink, STEEL),
+        part("faucet", faucet, NICKEL),
         part("fridge handles", handles, NICKEL),
         part("stool seats", seats, SEAT),
         part("stool frames", frames, NICKEL),
