@@ -7,6 +7,9 @@ Changes so far (Brent, 2026-12-14):
   4. Knock down wall 3, with the counter leg and the soffit that ran along it.
   5. Base cabinets along the dining-side wall, meeting the window-wall counter in the corner.
   6. Cooktop + hood shifted right so the duct cover sits entirely under the existing dropped ceiling.
+  7. Wall 2 out (with its niche counter, upper cabinet and the fridge alcove), an island in its place,
+     between two matching full-height end walls: wall 1 trimmed to the island's depth, and a copy of
+     it at the west end on wall 3's old line. Brent: keep the support and keep it symmetrical.
 """
 
 from build123d import *
@@ -28,6 +31,13 @@ HOOD_W, HOOD_D, HOOD_H = 35.875, 21.9375, 12.375
 COVER_W, COVER_D = 10.5625, 8.5625
 HOOD_ABOVE = 28.0         # cooktop to hood bottom: the guide allows 24-34, and the standard cover
                           # needs >= 28.5" from hood bottom to ceiling (p.12)          [assumed]
+# Island where wall 2 was: cabinets on the kitchen side, seating overhang toward the parlor.
+ISLAND_X = (ex.K, ex.WALL1_X)  # between the end walls                                    [assumed]
+ISLAND_Y0 = ex.W2_Y0           # kitchen-side face where wall 2's was
+ISLAND_CAB_D = 24.0            # base cabinets                                            [assumed]
+ISLAND_TOP_D = 36.0            # top, including a 12" seating overhang                     [assumed]
+TOP_T = 1.5
+
 REVEAL = 0.25             # cover to the edge of the flat ceiling                       [assumed]
 COOK_X = ex.DROPS[0][0] + REVEAL + COVER_W / 2
 
@@ -38,6 +48,11 @@ glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -LEFT_RUN, 0, COUNTER_H)]          # down the dining-side wall
 
+END_Y = (ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D)
+end_walls = [ex.to_ceiling(ex.WALL1_X, ex.WALL1_X + ex.INT_T, *END_Y),     # wall 1, trimmed
+             ex.to_ceiling(ex.WALL3_X, ex.K, *END_Y)]                     # its twin on wall 3's line
+island = [box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_CAB_D, 0, COUNTER_H - TOP_T),
+          box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D, COUNTER_H - TOP_T, COUNTER_H)]
 cooktop = box(COOK_X - COOKTOP[0] / 2, COOK_X + COOKTOP[0] / 2, -COOKTOP[2], -COOKTOP[2] - COOKTOP[1],
               COUNTER_H, COUNTER_H + 0.5)
 hood_z = COUNTER_H + HOOD_ABOVE
@@ -53,10 +68,9 @@ def parts(with_ceiling=True):
         part("nook and stair walls", [ex.nook_east, ex.stair_wall], (0.85, 0.85, 0.82)),
         part("stairs and landing", ex.steps + [ex.landing], (0.55, 0.42, 0.3)),
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
-        part("wall 1", ex.wall1, (0.95, 0.55, 0.35)),
-        part("wall 2", ex.wall2, (0.95, 0.55, 0.35)),
+        part("island end walls", end_walls, (0.95, 0.55, 0.35)),
         part("counter", counter, (0.35, 0.35, 0.38)),
-        part("fridge", ex.fridge, (0.8, 0.8, 0.85)),
+        part("island", island, (0.35, 0.35, 0.38)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
     ]
@@ -76,4 +90,6 @@ if __name__ == "__main__":
           f"flat ceiling starts at X = {ex.DROPS[0][0]}; hood body clears the windows by "
           f"{COOK_X - HOOD_W / 2 - WIN_L[1]:.1f}\" / {ex.WIN_R[0] - COOK_X - HOOD_W / 2:.1f}\"; "
           f"cover {ex.WALL_H - hood_z - HOOD_H:.1f}\" tall")
+    print(f"island: {ISLAND_X[1] - ISLAND_X[0]}\" x {ISLAND_TOP_D}\" top, {ISLAND_CAB_D}\" cabinets; "
+          f"aisle to the window-wall counter: {-ISLAND_Y0 - ex.COUNTER_D}\"")
     print(f"counter: {ex.COUNTER_X1}\" along the window wall + {LEFT_RUN - ex.COUNTER_D}\" more down the dining-side wall")
