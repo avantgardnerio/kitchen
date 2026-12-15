@@ -18,6 +18,8 @@
     padding: 8px 14px; border-radius: 8px; color: var(--muted); text-align: center; max-width: calc(100% - 32px); }
   #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%;
     background: rgba(255, 255, 255, 0.6); display: none; }
+  #measure { position: fixed; display: none; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+    background: var(--panel); color: #ffd23f; padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); }
   #pads { display: none; }
   @media (pointer: coarse) { #pads { display: block; } }
@@ -36,7 +38,9 @@
   <div class="group" data-key="mode"><button data-v="walk" class="on">Walk</button><button data-v="orbit">Orbit</button></div>
   <div class="group" data-key="time"><button data-v="day" class="on">Day</button><button data-v="night">Night</button></div>
   <div class="group" data-key="ceiling"><button data-v="on" class="on">Ceiling</button><button data-v="off">None</button></div>
+  <div class="group" data-key="measure"><button data-v="off" class="on">No tape</button><button data-v="on">Measure</button></div>
 </div>
+<div id="measure"></div>
 <div id="cross"></div>
 <div id="hint"></div>
 <div id="pads"></div>

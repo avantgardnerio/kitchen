@@ -580,7 +580,7 @@ function placeCans(info) {
 
 // ---------- state + UI ----------
 
-const state = { model: "design", mode: "walk", time: "day", ceiling: "on" };
+const state = { model: "design", mode: "walk", time: "day", ceiling: "on", measure: "off" };
 const hint = document.getElementById("hint");
 const cross = document.getElementById("cross");
 
@@ -603,8 +603,9 @@ function apply() {
   hint.textContent = state.mode === "walk"
     ? (matchMedia("(pointer: coarse)").matches
       ? "Drag left half to walk, right half to look"
-      : "Click to look around · WASD / arrows to walk · Shift to hurry · Esc to release")
-    : "Drag to orbit · right-drag to pan · scroll to zoom";
+      : "Click to look around · WASD / arrows to walk · Shift to hurry · M to measure · Esc to release")
+    : "Drag to orbit · right-drag to pan · scroll to zoom · M to measure";
+  if (state.measure === "off") showTape(null);
 }
 
 for (const g of document.querySelectorAll(".group")) {
@@ -721,7 +722,10 @@ canvas.addEventListener("click", () => {
 document.addEventListener("mousemove", (e) => {
   if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, 0.0022);
 });
-addEventListener("keydown", (e) => keys.add(e.code));
+addEventListener("keydown", (e) => {
+  keys.add(e.code);
+  if (e.code === "KeyM" && !e.repeat) { state.measure = state.measure === "on" ? "off" : "on"; syncButtons(); apply(); }
+});
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
 
@@ -745,6 +749,105 @@ const lift = (e) => {
 canvas.addEventListener("pointerup", lift);
 canvas.addEventListener("pointercancel", lift);
 
+// ---------- tape measure ----------
+
+// With Measure on, the face under the crosshair (or the mouse, in orbit) shows its nearest edge as a
+// dimension line, |--- 34 1/2" ---|. Every face is its own mesh, so its outline is the triangle edges
+// that only one triangle uses; runs of collinear ones are joined into one edge. Doors are a texture,
+// so the tape reads cabinet boxes, not single doors.
+const tape = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true }));
+tape.renderOrder = 999;
+tape.frustumCulled = false;
+const tapeLabel = document.getElementById("measure");
+const outlines = new WeakMap();
+const mouse = new THREE.Vector2();
+canvas.addEventListener("pointermove", (e) => mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
+
+function outlineOf(mesh) {
+  if (outlines.has(mesh)) return outlines.get(mesh);
+  const p = mesh.geometry.attributes.position, key = (i) =>
+    `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
+  const count = new Map();
+  for (let t = 0; t < p.count; t += 3)
+    for (const [a, b] of [[t, t + 1], [t + 1, t + 2], [t + 2, t]]) {
+      const ka = key(a), kb = key(b), k = ka < kb ? ka + "|" + kb : kb + "|" + ka;
+      const e = count.get(k);
+      if (e) e.n++;
+      else count.set(k, { n: 1, ka, kb, a: new THREE.Vector3().fromBufferAttribute(p, a), b: new THREE.Vector3().fromBufferAttribute(p, b) });
+    }
+  const segs = [...count.values()].filter((e) => e.n === 1);
+  const at = new Map();
+  for (const s of segs) for (const k of [s.ka, s.kb]) (at.get(k) ?? at.set(k, []).get(k)).push(s);
+  const o = { segs, at };
+  outlines.set(mesh, o);
+  return o;
+}
+
+// The chosen segment, grown through neighbours that carry on in the same direction.
+function edgeThrough(o, s) {
+  const dir = new THREE.Vector3().subVectors(s.b, s.a).normalize();
+  const grow = (k, p, seen) => {
+    for (;;) {
+      const next = (o.at.get(k) ?? []).find((t) => !seen.has(t)
+        && new THREE.Vector3().subVectors(t.b, t.a).normalize().cross(dir).lengthSq() < 1e-6);
+      if (!next) return p;
+      seen.add(next);
+      [k, p] = next.ka === k ? [next.kb, next.b] : [next.ka, next.a];
+    }
+  };
+  const seen = new Set([s]);
+  return [grow(s.ka, s.a, seen), grow(s.kb, s.b, seen)];
+}
+
+function fmtInches(v) {
+  const part = (s) => {
+    const whole = Math.floor(s / 16);
+    let n = s % 16, d = 16;
+    while (n && n % 2 === 0) { n /= 2; d /= 2; }
+    return n ? (whole ? `${whole} ${n}/${d}` : `${n}/${d}`) : `${whole}`;
+  };
+  const s = Math.round(v * 16);
+  return s >= 12 * 16 ? `${part(s)}" (${Math.floor(s / 192)}' ${part(s % 192)}")` : `${part(s)}"`;
+}
+
+function showTape(edge) {
+  if (!edge) { tape.visible = false; tapeLabel.style.display = "none"; return; }
+  const [a, b, n] = edge, along = new THREE.Vector3().subVectors(b, a).normalize();
+  const tick = new THREE.Vector3().crossVectors(n, along).normalize().multiplyScalar(0.75 * IN);
+  const lift = n.clone().multiplyScalar(0.002);
+  const pts = [a, b].flatMap((p) => [p.clone().add(lift).sub(tick), p.clone().add(lift).add(tick)]);
+  pts.push(a.clone().add(lift), b.clone().add(lift));
+  tape.geometry.setFromPoints(pts);
+  tape.visible = true;
+  const mid = a.clone().add(b).multiplyScalar(0.5).add(lift).project(camera);
+  if (mid.z > 1) { tapeLabel.style.display = "none"; return; }
+  tapeLabel.textContent = fmtInches(a.distanceTo(b) / IN);
+  tapeLabel.style.left = `${(mid.x + 1) / 2 * innerWidth}px`;
+  tapeLabel.style.top = `${(1 - mid.y) / 2 * innerHeight}px`;
+  tapeLabel.style.display = "block";
+}
+
+function measure() {
+  if (state.measure !== "on") return;
+  ray.setFromCamera(state.mode === "walk" ? new THREE.Vector2() : mouse, camera);
+  const hit = ray.intersectObjects(models[state.model].solids)[0];
+  if (!hit?.face) return showTape(null);
+  const o = outlineOf(hit.object);
+  let best = null, bestD = Infinity;
+  const line = new THREE.Line3(), q = new THREE.Vector3();
+  for (const s of o.segs) {
+    line.set(s.a, s.b).closestPointToPoint(hit.point, true, q);
+    const d = q.distanceToSquared(hit.point);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  if (!best) return showTape(null);
+  const [a, b] = edgeThrough(o, best);
+  const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  if (n.dot(ray.ray.direction) > 0) n.negate();          // double-sided: lift toward the viewer
+  showTape([a, b, n]);
+}
+
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -758,7 +861,7 @@ if (new URLSearchParams(location.search).has("debug")) frontOf.log = [];
 await preload(["WoodFloor051", "Metal009", "oak_veneer_01", "beige_wall_001"]
   .flatMap((n) => ["color", "normal", "rough"].map((m) => `${n}_${m}`)).filter((n) => n !== "beige_wall_001_color"));
 const [design, existing] = await Promise.all([load("design"), load("existing")]);
-scene.add(design.root, existing.root);
+scene.add(design.root, existing.root, tape);
 
 const c = design.box.getCenter(new THREE.Vector3());
 sun.position.set(c.x - 8, 7, c.z - 14);        // outside the window wall, afternoon-ish   [assumed]
@@ -783,6 +886,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   if (state.mode === "walk") stepWalk(dt);
   else orbit.update();
+  measure();
   composer.render(dt);
 });
 
