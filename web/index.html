@@ -40,6 +40,11 @@
 <div id="cross"></div>
 <div id="hint"></div>
 <div id="pads"></div>
+<script>
+  const fail = (m) => { const el = document.getElementById("loading"); if (el) el.textContent = `Failed to load: ${m}`; };
+  addEventListener("error", (e) => fail(e.message));
+  addEventListener("unhandledrejection", (e) => fail(e.reason?.message ?? e.reason));
+</script>
 <script type="module" src="viewer.js"></script>
 </body>
 </html>

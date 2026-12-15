@@ -141,65 +141,212 @@ function brushed(base) {
   });
 }
 
+// Quartz after Rachel's sample: near-white, sparse grey flecks, a few bright ones for the sparkle.
+function quartz(base) {
+  const rand = rng(17);
+  return canvasTex(1024, (ctx, s) => {
+    ctx.fillStyle = rgb(base);
+    ctx.fillRect(0, 0, s, s);
+    speckle(ctx, s, 1400, 1.4, [rgb(base, 0.72), rgb(base, 0.8), rgb(base, 0.88)], rand);
+    speckle(ctx, s, 250, 2.6, [rgb(base, 0.7)], rand);
+    speckle(ctx, s, 600, 0.9, ["#fff"], rand);
+  });
+}
+
+// ---------- real textures (CC0: ambientCG WoodFloor051 + Metal009, Poly Haven oak_veneer_01 + beige_wall_001) ----------
+
+const IMG = {};
+async function preload(names) {
+  await Promise.all(names.map(async (n) => {
+    const img = new Image();
+    await new Promise((ok, fail) => {
+      img.onload = ok;
+      img.onerror = () => fail(new Error(`tex/${n}.jpg`));
+      img.src = `tex/${n}.jpg`;
+    });
+    IMG[n] = img;
+  }));
+}
+
+function imgTex(name, srgb) {
+  const t = new THREE.Texture(IMG[name]);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+// color + normal + roughness of a downloaded set
+function pbr(name, { color = true, normal = 1 } = {}) {
+  return (m) => {
+    if (color) m.map = imgTex(`${name}_color`, true);
+    m.normalMap = imgTex(`${name}_normal`, false);
+    m.normalScale.set(normal, normal);
+    m.roughnessMap = imgTex(`${name}_rough`, false);
+  };
+}
+
+// ---------- shaker doors ----------
+
+// Cabinet boxes carry no door layout, so each box face is cut into doors here: as many ~18" doors as
+// fit its length, and a layout by the box's height and elevation. Dimensions in inches.   [assumed]
+const DOOR_W = 18, PPI = 16;
+const LAYOUTS = {
+  base: (h) => [{ kick: [0, 4] }, { door: [4, h - 6.5], pull: "top" }, { door: [h - 6.5, h], pull: "mid" }],
+  upper: (h) => [{ door: [0, h], pull: "bottom" }],
+  tall: (h) => [{ kick: [0, 4] }, { door: [4, 48], pull: "top" }, { door: [48, h], pull: "bottom" }],
+};
+
+function layoutOf(box) {
+  const h = (box.max.y - box.min.y) / IN, z0 = box.min.y / IN;
+  return { kind: z0 > 20 ? "upper" : h > 60 ? "tall" : "base", h: Math.round(h * 4) / 4 };
+}
+
+function shaker({ kind, h }, wood) {
+  const W = DOOR_W * PPI, H = Math.round(h * PPI);
+  const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+  const color = mk(), bump = mk(), mr = mk();          // mr: roughness in G, metalness in B
+  const cx = color.getContext("2d"), bx = bump.getContext("2d"), mx = mr.getContext("2d");
+  const Y = (z) => H - z * PPI;
+  if (wood) {
+    const img = IMG.oak_veneer_01_color, k = W / img.width;
+    for (let y = 0; y < H; y += img.height * k) cx.drawImage(img, 0, y, W, img.height * k);
+  } else { cx.fillStyle = "#f6f5f1"; cx.fillRect(0, 0, W, H); }
+  bx.fillStyle = "#ccc"; bx.fillRect(0, 0, W, H);
+  mx.fillStyle = wood ? "rgb(0,150,0)" : "rgb(0,110,0)"; mx.fillRect(0, 0, W, H);
+  const gap = 0.125 * PPI;
+  for (const part of LAYOUTS[kind](h)) {
+    if (part.kick) {
+      const [z0, z1] = part.kick;
+      cx.fillStyle = "#1c1814"; cx.fillRect(0, Y(z1), W, (z1 - z0) * PPI);
+      bx.fillStyle = "#000"; bx.fillRect(0, Y(z1), W, (z1 - z0) * PPI);
+      continue;
+    }
+    const [z0, z1] = part.door, top = Y(z1), ht = (z1 - z0) * PPI;
+    const rail = Math.min(2.5, (z1 - z0) / 4) * PPI;
+    // reveal around the door
+    cx.fillStyle = "rgba(0,0,0,0.55)"; cx.fillRect(0, top, W, gap); cx.fillRect(0, top, gap, ht);
+    bx.fillStyle = "#000"; bx.fillRect(0, top, W, gap); bx.fillRect(0, top, gap, ht);
+    // recessed center panel: shadow under the top rail and inside the left stile, light on the others
+    const px = gap + rail, py = top + gap + rail, pw = W - 2 * rail - gap, ph = ht - gap - 2 * rail;
+    bx.fillStyle = "#888"; bx.fillRect(px, py, pw, ph);
+    cx.fillStyle = "rgba(0,0,0,0.10)"; cx.fillRect(px, py, pw, ph);
+    cx.fillStyle = "rgba(0,0,0,0.30)"; cx.fillRect(px, py, pw, 3); cx.fillRect(px, py, 3, ph);
+    cx.fillStyle = "rgba(255,255,255,0.35)"; cx.fillRect(px, py + ph - 2, pw, 2); cx.fillRect(px + pw - 2, py, 2, ph);
+    // rounded brushed-nickel pull: horizontal on a drawer, vertical at the door's free edge
+    const len = 5 * PPI, thick = 0.5 * PPI;
+    let r;
+    if (part.pull === "mid") r = [W / 2 - len / 2, top + ht / 2 - thick / 2, len, thick];
+    else {
+      const x = W - rail / 2 - thick / 2;
+      r = part.pull === "top" ? [x, top + rail + gap, thick, len] : [x, top + ht - rail - len, thick, len];
+    }
+    const grad = cx.createLinearGradient(r[0], r[1], r[0] + r[2], r[1] + r[3]);
+    grad.addColorStop(0, "#d9dadb"); grad.addColorStop(0.5, "#a7a9ab"); grad.addColorStop(1, "#cfd0d2");
+    for (const [ctx, style] of [[cx, grad], [bx, "#fff"], [mx, "rgb(0,90,255)"]]) {
+      ctx.fillStyle = style;
+      ctx.beginPath(); ctx.roundRect(...r, thick / 2); ctx.fill();
+    }
+  }
+  const t = (c, srgb) => {
+    const x = new THREE.CanvasTexture(c);
+    x.wrapS = THREE.RepeatWrapping; x.anisotropy = 8;
+    if (srgb) x.colorSpace = THREE.SRGBColorSpace;
+    return x;
+  };
+  return new THREE.MeshStandardMaterial({ map: t(color, true), bumpMap: t(bump), bumpScale: 1.5,
+    roughnessMap: t(mr), metalnessMap: t(mr), roughness: 1, metalness: 1, side: THREE.DoubleSide });
+}
+
 // ---------- the color → look table ----------
 
 // Keyed by the part colors in existing.py / design.py. tile = metres per texture repeat.
+const PAINT = [0.93, 0.92, 0.88], CEIL = [0.96, 0.96, 0.94];
+const CREAM = [0.95, 0.9, 0.74];       // "creamy, light yellow"; no paint chip named yet   [approximate]
+const metal009 = pbr("Metal009", { normal: 0.4 });
+// The scan's roughness map is blotchy and reads as dark slate at this scale: flatten it.
+const steel = (m) => { metal009(m); m.roughnessMap = null; m.roughness = 0.38; m.metalness = 0.75; m.color.setScalar(1.3); };
 const LOOKS = {
-  "0.62,0.48,0.32": { name: "floor", tex: planks, tile: 1.27, rough: 0.55 },
-  "0.85,0.85,0.82": { name: "walls", tex: paint, color: [0.93, 0.92, 0.88], tile: 0.6, rough: 0.9 },
-  "0.95,0.55,0.35": { name: "walls 1-3 / island end walls", tex: paint, color: [0.93, 0.92, 0.88], tile: 0.6, rough: 0.9 },
-  "0.75,0.72,0.65": { name: "soffit", tex: paint, color: [0.93, 0.92, 0.88], tile: 0.6, rough: 0.9 },
-  "0.95,0.95,0.92": { name: "vault", tex: paint, color: [0.96, 0.96, 0.94], tile: 0.6, rough: 0.95, ceiling: true },
-  "0.90,0.88,0.80": { name: "dropped ceiling", tex: paint, color: [0.96, 0.96, 0.94], tile: 0.6, rough: 0.95, ceiling: true },
-  "0.55,0.42,0.30": { name: "stairs", tex: (c) => grain(c, { lines: 200, alpha: 0.4 }), tile: 0.5, rough: 0.5 },
-  "0.55,0.45,0.35": { name: "bench", tex: (c) => grain(c, { lines: 200, alpha: 0.4 }), tile: 0.5, rough: 0.5 },
-  "0.35,0.35,0.38": { name: "counter", tex: stone, tile: 0.8, rough: 0.25 },
-  "0.42,0.42,0.45": { name: "cabinets", tex: grain, tile: 0.6, rough: 0.6 },
-  "0.80,0.80,0.85": { name: "fridge", tex: brushed, tile: 0.5, rough: 0.35, metal: 0.85 },
-  "0.78,0.78,0.82": { name: "dishwasher", tex: brushed, tile: 0.5, rough: 0.35, metal: 0.85 },
-  "0.75,0.76,0.78": { name: "hood", tex: brushed, tile: 0.5, rough: 0.3, metal: 0.9 },
+  // design finishes (Rachel's doc)
+  "0.96,0.91,0.72": { name: "walls", color: CREAM, apply: pbr("beige_wall_001", { color: false, normal: 0.5 }), tile: 1.5, rough: 0.9 },
+  "0.66,0.50,0.34": { name: "wood cabinets", door: "wood" },
+  "0.97,0.97,0.97": { name: "white cabinets", door: "white" },
+  "0.93,0.93,0.91": { name: "quartz", tex: quartz, tile: 0.9, rough: 0.18 },
+  // shared
+  "0.62,0.48,0.32": { name: "oak floor", floor: true, apply: pbr("WoodFloor051"), tint: [1.05, 0.95, 0.82], tile: 27 * IN, rough: 0.35 },
+  "0.80,0.80,0.85": { name: "fridge", apply: steel, tile: 0.6 },
+  "0.78,0.78,0.82": { name: "dishwasher", apply: steel, tile: 0.6 },
+  "0.75,0.76,0.78": { name: "hood", apply: steel, tile: 0.6 },
   "0.10,0.10,0.12": { name: "cooktop / oven glass", rough: 0.08, metal: 0.3 },
   "0.55,0.75,0.95": { name: "glass", glass: true },
+  "0.95,0.55,0.35": { name: "walls 1-3 / island end walls", tex: paint, color: PAINT, tile: 0.6, rough: 0.9, design: CREAM },
+  "0.75,0.72,0.65": { name: "soffit", tex: paint, color: PAINT, tile: 0.6, rough: 0.9 },
+  "0.95,0.95,0.92": { name: "vault", tex: paint, color: CEIL, tile: 0.6, rough: 0.95, ceiling: true },
+  "0.90,0.88,0.80": { name: "dropped ceiling", tex: paint, color: CEIL, tile: 0.6, rough: 0.95, ceiling: true },
+  "0.55,0.42,0.30": { name: "stairs", tex: (c) => grain(c, { lines: 200, alpha: 0.4 }), tile: 0.5, rough: 0.5 },
+  "0.55,0.45,0.35": { name: "bench", tex: (c) => grain(c, { lines: 200, alpha: 0.4 }), tile: 0.5, rough: 0.5 },
+  // existing conditions only
+  "0.85,0.85,0.82": { name: "existing walls", tex: paint, color: PAINT, tile: 0.6, rough: 0.9 },
+  "0.35,0.35,0.38": { name: "existing counter", tex: stone, tile: 0.8, rough: 0.25 },
+  "0.42,0.42,0.45": { name: "existing cabinets", tex: grain, tile: 0.6, rough: 0.6 },
 };
 
 const materials = new Map();
-function lookFor(src) {
+function lookFor(src, model, box) {
   const c = src.color;
   const key = [c.r, c.g, c.b].map((v) => v.toFixed(2)).join(",");
-  if (materials.has(key)) return materials.get(key);
-  const look = LOOKS[key] ?? { name: `unmapped ${key}`, rough: 0.8 };
+  let look = LOOKS[key] ?? { name: `unmapped ${key}`, rough: 0.8 };
+  if (model === "design" && look.design) look = { ...look, color: look.design };
+  const layout = look.door ? layoutOf(box) : null;
+  const id = `${key}|${model === "design" && look.design ? "d" : ""}|${layout ? layout.kind + layout.h : ""}`;
+  if (materials.has(id)) return materials.get(id);
   let m;
   if (look.glass) {
     m = new THREE.MeshPhysicalMaterial({ color: 0xdfeefa, transparent: true, opacity: 0.12, roughness: 0.02,
       metalness: 0, side: THREE.DoubleSide, depthWrite: false });
+  } else if (look.door) {
+    m = shaker(layout, look.door === "wood");
   } else {
     const base = look.color ?? [c.r, c.g, c.b];
     m = new THREE.MeshStandardMaterial({ roughness: look.rough ?? 0.8, metalness: look.metal ?? 0,
       side: THREE.DoubleSide });
     if (look.tex) m.map = look.tex(base);
-    else m.color.setRGB(...base, THREE.SRGBColorSpace);
+    else if (look.apply) {
+      look.apply(m);
+      if (look.color) m.color.setRGB(...look.color, THREE.SRGBColorSpace);
+      if (look.tint) m.color.setRGB(...look.tint);
+    } else m.color.setRGB(...base, THREE.SRGBColorSpace);
   }
-  m.userData = look;
-  materials.set(key, m);
+  m.userData = { ...look, layout };
+  materials.set(id, m);
   return m;
 }
 
 // Box mapping: each vertex takes the two world axes its face lies in. Faces are flat, so a shared
-// normal per face keeps the texture continuous across it.
-function boxUV(mesh, tile) {
+// normal per face keeps the texture continuous across it. Cabinet faces instead map one door per
+// unit of u, fitted to the box's length, and the box's full height onto v.
+function boxUV(mesh, look) {
   const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
   g.applyMatrix4(mesh.matrixWorld);
   g.computeVertexNormals();
+  g.computeBoundingBox();
+  const bb = g.boundingBox, tile = look.tile ?? 1;
+  const doors = (lo, hi) => Math.max(1, Math.round((hi - lo) / (DOOR_W * IN))) / (hi - lo);
   const p = g.attributes.position, n = g.attributes.normal;
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
     const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
     let u, v;
-    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
-    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
-    else { u = p.getX(i); v = p.getY(i); }
-    uv[2 * i] = u / tile;
-    uv[2 * i + 1] = v / tile;
+    if (ay >= ax && ay >= az) { u = p.getX(i) / 0.6; v = p.getZ(i) / 0.6; if (!look.door) { u = p.getX(i) / tile; v = p.getZ(i) / tile; } }
+    else if (look.door) {
+      v = (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y);
+      u = ax >= az ? (p.getZ(i) - bb.min.z) * doors(bb.min.z, bb.max.z) : (p.getX(i) - bb.min.x) * doors(bb.min.x, bb.max.x);
+    }
+    else if (ax >= az) { u = p.getZ(i) / tile; v = p.getY(i) / tile; }
+    else { u = p.getX(i) / tile; v = p.getY(i) / tile; }
+    uv[2 * i] = u;
+    uv[2 * i + 1] = v;
   }
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   mesh.geometry = g;
@@ -264,8 +411,8 @@ async function load(name) {
   const group = new THREE.Group();
   const info = { root: group, meshes: [], ceilings: [], solids: [], floors: [] };
   for (const o of meshes) {
-    const m = lookFor(o.material);
-    boxUV(o, m.userData.tile ?? 1);
+    const m = lookFor(o.material, name, new THREE.Box3().setFromObject(o));
+    boxUV(o, m.userData);
     o.material = m;
     o.castShadow = !m.userData.glass;
     o.receiveShadow = true;
@@ -273,7 +420,7 @@ async function load(name) {
     info.meshes.push(o);
     if (m.userData.ceiling) info.ceilings.push(o);
     else info.solids.push(o);
-    if (m.userData.name === "floor") info.floors.push(o);
+    if (m.userData.floor) info.floors.push(o);
   }
   info.box = new THREE.Box3().setFromObject(group);
   models[name] = info;
@@ -484,6 +631,8 @@ addEventListener("resize", () => {
 
 // ---------- go ----------
 
+await preload(["WoodFloor051", "Metal009", "oak_veneer_01", "beige_wall_001"]
+  .flatMap((n) => ["color", "normal", "rough"].map((m) => `${n}_${m}`)).filter((n) => n !== "beige_wall_001_color"));
 const [design, existing] = await Promise.all([load("design"), load("existing")]);
 scene.add(design.root, existing.root);
 

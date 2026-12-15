@@ -21,6 +21,11 @@ Changes so far (Brent, 2026-12-14):
      rest of the window wall.
  14. A bench seat under the nook window, between those cabinets.
  15. The kitchen's dropped ceiling extended toward the parlor, out to the far edge of the island walls.
+
+Finishes (Rachel's "Kitchen colors" doc, 2026-12-14): white shaker uppers, wood shaker lowers, white
+quartz with a little sparkle, solid oak floor finished in place, creamy light-yellow walls, rounded
+brushed-nickel pulls, Delft blue accents (her dishes and tiles). Which tall cabinets go white and which
+go wood isn't in the doc; they're wood here, like the tall pantry in her first photo.
 """
 
 from build123d import *
@@ -61,6 +66,12 @@ ISLAND_Y0 = ex.W2_Y0           # kitchen-side face where wall 2's was
 ISLAND_CAB_D = 24.0            # base cabinets                                            [assumed]
 ISLAND_TOP_D = 36.0            # top, including a 12" seating overhang                     [assumed]
 TOP_T = 1.5
+
+# Finish colors, sampled from Rachel's photos; web/viewer.js keys its textures on them.     [approximate]
+WOOD = (0.66, 0.50, 0.34)       # lower and tall cabinets
+WHITE = (0.97, 0.97, 0.97)      # wall cabinets
+QUARTZ = (0.93, 0.93, 0.91)
+CREAM = (0.96, 0.91, 0.72)      # walls
 
 SINK = (33.0, 19.0, 9.0, 3.0)   # bowl width, front-to-back, depth, setback from the wall   [assumed: standard]
 SINK_X = (ex.WIN_R[0] + ex.WIN_R[1]) / 2
@@ -106,8 +117,12 @@ end_walls = [ex.to_ceiling(ex.WALL1_X, ex.WALL1_X + ex.INT_T, *END_Y),     # wal
              ex.to_ceiling(ex.WALL3_X, ex.K, *END_Y)]                     # its twin on wall 3's line
 drops = [ex.DROPS[0][:3] + (END_Y[1],)] + ex.DROPS[1:]
 dropped = ex.make_dropped(drops)
-island = [box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_CAB_D, 0, COUNTER_H - TOP_T),
-          box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D, COUNTER_H - TOP_T, COUNTER_H)]
+island_base = box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_CAB_D, 0, COUNTER_H - TOP_T)
+island_top = box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D, COUNTER_H - TOP_T, COUNTER_H)
+# The perimeter counters are solid blocks: split each into its cabinets and its top.
+below = box(-50, 400, 50, -400, -1, COUNTER_H - TOP_T)
+bases = [c & below for c in counter]
+tops = [c - below for c in counter]
 cooktop = box(COOK_X - COOKTOP[0] / 2, COOK_X + COOKTOP[0] / 2, -COOKTOP[2], -COOKTOP[2] - COOKTOP[1],
               COUNTER_H, COUNTER_H + 0.5)
 hood_z = COUNTER_H + HOOD_ABOVE
@@ -119,19 +134,19 @@ cover = box(COOK_X - COVER_W / 2, COOK_X + COVER_W / 2, 0, -COVER_D, hood_z + HO
 def parts(with_ceiling=True):
     p = [
         part("floor", ex.floor, (0.62, 0.48, 0.32)),
-        part("exterior walls", [window_wall, ex.far_wall, ex.dining_wall, ex.parlor_east], (0.85, 0.85, 0.82)),
-        part("nook and stair walls", [ex.nook_east, ex.stair_wall], (0.85, 0.85, 0.82)),
+        part("exterior walls", [window_wall, ex.far_wall, ex.dining_wall, ex.parlor_east], CREAM),
+        part("nook and stair walls", [ex.nook_east, ex.stair_wall], CREAM),
         part("stairs", ex.steps, (0.55, 0.42, 0.3)),
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
         part("island end walls", end_walls, (0.95, 0.55, 0.35)),
-        part("counter", counter, (0.35, 0.35, 0.38)),
-        part("island", island, (0.35, 0.35, 0.38)),
+        part("base cabinets", bases + [island_base], WOOD),
+        part("countertops", tops + [island_top], QUARTZ),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
         part("dishwasher", dishwasher, (0.78, 0.78, 0.82)),
-        part("nook tall cabinets", nook_talls, (0.42, 0.42, 0.45)),
+        part("nook tall cabinets", nook_talls, WOOD),
         part("bench", bench, (0.55, 0.45, 0.35)),
-        part("wall cabinets", uppers, (0.42, 0.42, 0.45)),
-        part("oven tower", tower, (0.42, 0.42, 0.45)),
+        part("wall cabinets", uppers, WHITE),
+        part("oven tower", tower, WOOD),
         part("oven and Advantium", faces, (0.1, 0.1, 0.12)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
