@@ -3,12 +3,18 @@
 The kitchen level of 3213 Silverthorne Dr, modeled in code so the remodel can be designed against
 measured reality.
 
-| Plan, ceiling off | From over the living room | Toward the window wall |
+| Plan, ceiling off | From over the parlor | From the dining room |
 |---|---|---|
 | ![plan](images/plan.png) | ![iso](images/iso.png) | ![window wall](images/window_wall.png) |
 
 **Status:** existing conditions only. Walls 1–3 (orange) are the three non-load-bearing walls in
 HIE letter CD63876. The new design comes next.
+
+Rooms (Brent's names): **dining** west of wall 3 and wall 2; **kitchen** between them, plus the
+breakfast **nook** east of wall 1; **parlor** south of wall 2. Only the kitchen proper has a dropped
+ceiling (flat at 93.2"); the nook, dining room and parlor are under the vault. The stairs up to the
+landing are drawn from the STL; the stairs down and the openings in the dining, parlor and far walls
+aren't modeled.
 
 ## Where the numbers come from
 

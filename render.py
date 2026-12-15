@@ -18,9 +18,9 @@ def camera(pos, focal, up="0,1,0", angle=30):
 
 
 views = [
-    ("iso", "existing_no_ceiling.glb", camera((520, -560, 430), (110, -130, 20))),     # from over the living room
-    ("window_wall", "existing.glb", camera((105, -270, 60), (105, 0, 70), angle=62)),  # standing at the far wall
-    ("plan", "existing_no_ceiling.glb", camera((112, -140, 1100), (112, -140, 0), up="0,0,-1", angle=17)),
+    ("iso", "existing_no_ceiling.glb", camera((620, -600, 480), (150, -130, 20))),     # from over the parlor
+    ("window_wall", "existing.glb", camera((40, -95, 62), (130, 0, 75), angle=75)),   # standing in the dining room (G)
+    ("plan", "existing_no_ceiling.glb", camera((165, -140, 1300), (165, -140, 0), up="0,0,-1", angle=17)),
 ]
 
 (OUT / "images").mkdir(exist_ok=True)

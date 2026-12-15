@@ -2,16 +2,18 @@
 
 Plan, window wall at the top. Walls 1-3 are the three non-load-bearing walls in HIE letter CD63876.
 
-    +---[L window]------[R window]-------------------+   window wall (exterior, Y = 0)
-    |                |  soffit + counter (L-shaped)   |
-    |                |3 |                             |
-    |    dining      |  |                       entry -> (open to the stairs)
-    |                                                 |
-    |                +--------- wall 2 --------------+1
-    |                   (niche, fridge alcove)        |1
-    |                                                 |
-    |    living                                       |
-    +-------------------------------------------------+  far wall (exterior)
+    +---[L window]------[R window]---------------------------+   window wall (exterior, Y = 0)
+    |                |  soffit + counter (L)  |                |
+    |    dining      |3  kitchen (B)          |  breakfast     |
+    |    (A)         |   dropped ceiling      |  nook (E)      | landing
+    |                                         |                |  (up)
+    |   dining (G)   +-------- wall 2 --------+1--stair wall---+
+    |                   (niche, fridge alcove) 1 [stairs up ->]
+    |                                          1
+    |    parlor (C, D)                             parlor (F) |
+    +---------------------------------------------------------+  far wall (exterior)
+
+Room names and the dropped ceiling are Brent's (2026-12-14). Everything else is vaulted.
 
 Frame: origin = floor at the inside corner of the dining-side wall and the window wall.
 +X runs along the window wall toward the kitchen, -Y into the room, +Z up. Inches.
@@ -28,7 +30,8 @@ from pathlib import Path
 OUT = Path(__file__).parent
 
 # Room
-ROOM_W = 224.0      # dining-side wall -> the opening to the entry          [STL]
+ROOM_W = 294.0      # dining-side wall -> the parlor's east wall, 24'6"     [STL]
+NOOK_X1 = 307.0     # the nook runs further east, to the landing's wall      [STL]
 ROOM_D = 278.875    # window wall -> far wall, 23'2 7/8"                    [laser]
 EXT_T = 5.5         # exterior walls                                        [assumed]
 INT_T = 5.0         # interior walls                                        [tape: wall 3]
@@ -69,6 +72,17 @@ COUNTER_X1 = 216.0
 SOFFIT_Z = 83.0     # soffit bottom                                          [laser 6'11"]
 SOFFIT_D = 13.0
 
+# Stairs up to the landing (Brent's split-level half floor), east of wall 1  [STL]
+STAIR_Y = (-116.0, -152.0)
+STAIR_X0, STAIR_RUN, STAIR_RISE, STAIR_N = 258.0, 9.0, 8.0, 7
+LANDING = (307.0, 342.0, 0.0, -116.0, 57.0)   # x0, x1, y0, y1, height; drawn solid underneath [assumed]
+STAIR_WALL_Z = 57.0  # the wall between the nook and the stairs starts at the landing height [STL]
+
+# The kitchen's dropped ceiling: flat over B, from wall 3 to wall 1's line and back to wall 2.
+# Brent: "dropped in B but not E". Edges from the STL's step at X = 224; height = where the vault
+# meets the window wall [assumed].
+DROP = (107.0, 224.0, 0.0, -99.0)
+
 K = WALL3_X + INT_T  # the kitchen face of wall 3, where the soffit turns
 
 
@@ -78,7 +92,8 @@ def ceiling(y):
 
 def prism_yz(x0, x1, pts):
     """Extrude a (Y, Z) polygon from X = x0 to x1."""
-    return extrude(Plane.YZ.offset(x0) * Polygon(*pts, align=None), amount=x1 - x0)
+    # dir: extrude follows the face normal, which flips with the polygon's winding
+    return extrude(Plane.YZ.offset(x0) * Polygon(*pts, align=None), amount=x1 - x0, dir=(1, 0, 0))
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -96,16 +111,25 @@ def to_ceiling(x0, x1, y0, y1, z0=0.0):
 
 
 # Envelope
-floor = box(-EXT_T, ROOM_W, EXT_T, -ROOM_D - EXT_T, -1.5, 0)
-window_wall = box(-EXT_T, ROOM_W, 0, EXT_T, 0, WALL_H)
+E = NOOK_X1 + INT_T   # east edge of everything
+floor = [box(-EXT_T, ROOM_W + EXT_T, EXT_T, -ROOM_D - EXT_T, -1.5, 0),
+         box(ROOM_W + EXT_T, E, EXT_T, STAIR_Y[1], -1.5, 0)]
+window_wall = box(-EXT_T, E, 0, EXT_T, 0, WALL_H)
 for x0, x1, sill, head in (WIN_L, WIN_R):
     window_wall -= box(x0, x1, -1, EXT_T + 1, sill, head)
-far_wall = box(-EXT_T, ROOM_W, -ROOM_D, -ROOM_D - EXT_T, 0, WALL_H)        # openings unknown
+far_wall = box(-EXT_T, ROOM_W + EXT_T, -ROOM_D, -ROOM_D - EXT_T, 0, WALL_H)  # openings unknown
 dining_wall = to_ceiling(-EXT_T, 0, 0, -ROOM_D)                             # openings unknown
-gable = prism_yz(WALL1_X, ROOM_W, [(0, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D, WALL_H)])
-vault = prism_yz(-EXT_T, ROOM_W, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H),
+parlor_east = to_ceiling(ROOM_W, ROOM_W + EXT_T, STAIR_Y[1], -ROOM_D)        # openings unknown [assumed]
+nook_east = to_ceiling(NOOK_X1, E, 0, STAIR_Y[0])                            # the landing is behind it
+stair_wall = to_ceiling(WALL1_X + INT_T, NOOK_X1, STAIR_Y[0], STAIR_Y[0] - INT_T, z0=STAIR_WALL_Z)
+steps = [box(STAIR_X0 + i * STAIR_RUN, STAIR_X0 + (i + 1) * STAIR_RUN, *STAIR_Y, 0, (i + 1) * STAIR_RISE)
+         for i in range(STAIR_N)]
+landing = box(LANDING[0], LANDING[1], LANDING[2], LANDING[3], 0, LANDING[4])
+dropped = box(DROP[0], DROP[1], DROP[2], DROP[3], WALL_H, PEAK + CEIL_T)
+vault = prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H),
                                   (-ROOM_D - EXT_T, WALL_H + CEIL_T), (RIDGE_Y, PEAK + CEIL_T),
                                   (EXT_T, WALL_H + CEIL_T)])
+dropped &= prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H)])
 glass = [box(x0, x1, EXT_T / 2 - 0.25, EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, WIN_R)]
 
 # The three walls coming out
@@ -116,7 +140,7 @@ wall2 = [
     box(W2_SOLID_X1, WALL1_X, UPPER[0], UPPER[1], UPPER[2], UPPER[3]),
     to_ceiling(W2_SOLID_X1, WALL1_X, W2_Y1 + INT_T, W2_Y1),
 ]
-wall1 = to_ceiling(WALL1_X, ROOM_W, *WALL1_Y)
+wall1 = to_ceiling(WALL1_X, WALL1_X + INT_T, *WALL1_Y)
 
 # Kitchen fit-out
 counter = [box(K, COUNTER_X1, 0, -COUNTER_D, 0, COUNTER_H),
@@ -136,8 +160,9 @@ def parts(with_ceiling=True):
     """Fresh each time: Compound(children=...) re-parents its children, so they can't be shared."""
     p = [
         part("floor", floor, (0.62, 0.48, 0.32)),
-        part("exterior walls", [window_wall, far_wall, dining_wall], (0.85, 0.85, 0.82)),
-        part("gable over the entry", gable, (0.85, 0.85, 0.82)),
+        part("exterior walls", [window_wall, far_wall, dining_wall, parlor_east], (0.85, 0.85, 0.82)),
+        part("nook and stair walls", [nook_east, stair_wall], (0.85, 0.85, 0.82)),
+        part("stairs and landing", steps + [landing], (0.55, 0.42, 0.3)),
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
         part("wall 1", wall1, (0.95, 0.55, 0.35)),
         part("wall 2", wall2, (0.95, 0.55, 0.35)),
@@ -148,6 +173,7 @@ def parts(with_ceiling=True):
     ]
     if with_ceiling:
         p.append(part("vault", vault, (0.95, 0.95, 0.92)))
+        p.append(part("dropped ceiling", dropped, (0.9, 0.88, 0.8)))
     return p
 
 

@@ -41,10 +41,10 @@ def section(tris, axis, value):
 ours = load(OUT / "existing.stl")
 ref = load(OUT / "reference" / "silverthorne-sketchup.stl") + REF_SHIFT
 c = ref.mean(1)
-ref = ref[(c[:, 0] > -10) & (c[:, 0] < 230) & (c[:, 1] < 10) & (c[:, 1] > -290) & (c[:, 2] > -2)]
+ref = ref[(c[:, 0] > -10) & (c[:, 0] < 350) & (c[:, 1] < 10) & (c[:, 1] > -290) & (c[:, 2] > -2)]
 
-cuts = [("plan at 60\"", 2, 60, (-10, 230), (-290, 10)),
-        ("plan at 88\" (soffit)", 2, 88, (-10, 230), (-290, 10)),
+cuts = [("plan at 60\"", 2, 60, (-10, 350), (-290, 10)),
+        ("plan at 88\" (soffit)", 2, 88, (-10, 350), (-290, 10)),
         ("section at X = 180 (looking toward the dining room)", 0, 180, (-290, 10), (-5, 140))]
 fig, axes = plt.subplots(1, 3, figsize=(24, 9), dpi=90)
 for ax, (title, axis, value, xl, yl) in zip(axes, cuts):
