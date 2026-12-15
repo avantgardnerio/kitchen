@@ -1,0 +1,517 @@
+// Walkthrough of design.glb / existing.glb. The GLBs carry flat colors only, one material per part
+// color, so each color is mapped to a look below and textured procedurally (box-mapped, no UVs in the
+// export). Model frame after the glTF export: metres, Y up, window wall at Z = 0, room toward +Z.
+
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const IN = 0.0254;
+const EYE = 64 * IN;
+const RADIUS = 0.22;
+const STEP_UP = 0.3;       // highest riser the walker climbs; the bench (18") is not one
+const STEP_DOWN = 0.5;     // more than this and it's a drop (open air to the family room): blocked
+const SPEED = 1.4, RUN = 3.0;
+const START = { pos: [60, -200], look: [130, 0, 70] };   // standing in the parlor, inches (model X, Y)
+
+// ---------- procedural textures ----------
+
+function rng(seed) {
+  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+}
+
+function canvasTex(size, draw, { srgb = true, repeat = true } = {}) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d"), size);
+  const t = new THREE.CanvasTexture(c);
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+const rgb = (c, k = 1) => `rgb(${c.map((v) => Math.max(0, Math.min(255, v * 255 * k))).join(",")})`;
+
+function speckle(ctx, s, n, r, colors, rand) {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = colors[Math.floor(rand() * colors.length)];
+    ctx.globalAlpha = 0.25 + rand() * 0.6;
+    ctx.beginPath();
+    ctx.arc(rand() * s, rand() * s, r * (0.3 + rand()), 0, 7);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Oak planks: 5" boards, random lengths. One tile = 10 boards across.
+function planks(base) {
+  const rand = rng(7);
+  return canvasTex(1024, (ctx, s) => {
+    const n = 10, w = s / n;
+    for (let i = 0; i < n; i++) {
+      let y = -rand() * s;
+      while (y < s) {
+        const len = s * (0.35 + rand() * 0.5);
+        const k = 0.9 + rand() * 0.16;
+        ctx.fillStyle = rgb(base, k);
+        ctx.fillRect(i * w, y, w, len);
+        for (let g = 0; g < 14; g++) {           // grain
+          ctx.strokeStyle = rgb(base, k * (0.75 + rand() * 0.2));
+          ctx.globalAlpha = 0.25;
+          ctx.lineWidth = 0.6 + rand() * 1.4;
+          const x0 = i * w + rand() * w, a = rand() * 4, f = 0.01 + rand() * 0.02;
+          ctx.beginPath();
+          for (let t = 0; t <= len; t += 8) ctx.lineTo(x0 + a * Math.sin(t * f), y + t);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.fillRect(i * w, y, w, 2);           // butt joint
+        y += len;
+      }
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(i * w, 0, 1.5, s);           // seam
+    }
+  });
+}
+
+function grain(base, { lines = 120, alpha = 0.12, seed = 3 } = {}) {
+  const rand = rng(seed);
+  return canvasTex(512, (ctx, s) => {
+    ctx.fillStyle = rgb(base);
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < lines; i++) {
+      ctx.strokeStyle = rgb(base, rand() < 0.5 ? 0.8 : 1.15);
+      ctx.globalAlpha = alpha * rand();
+      ctx.lineWidth = 0.5 + rand() * 2;
+      const x0 = rand() * s, a = 1 + rand() * 3, f = 0.005 + rand() * 0.02;
+      ctx.beginPath();
+      for (let t = 0; t <= s; t += 8) ctx.lineTo(x0 + a * Math.sin(t * f + i), t);
+      ctx.stroke();
+    }
+  });
+}
+
+function stone(base) {
+  const rand = rng(11);
+  return canvasTex(1024, (ctx, s) => {
+    ctx.fillStyle = rgb(base);
+    ctx.fillRect(0, 0, s, s);
+    speckle(ctx, s, 9000, 1.6, [rgb(base, 0.6), rgb(base, 1.6), rgb(base, 2.2), rgb(base, 0.8)], rand);
+    for (let v = 0; v < 5; v++) {               // soft veins
+      ctx.strokeStyle = rgb(base, 1.9);
+      ctx.globalAlpha = 0.12;
+      ctx.lineWidth = 2 + rand() * 6;
+      let x = rand() * s, y = 0;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      while (y < s) { x += (rand() - 0.5) * 60; y += 20 + rand() * 30; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
+function paint(base) {
+  const rand = rng(5);
+  return canvasTex(256, (ctx, s) => {
+    ctx.fillStyle = rgb(base);
+    ctx.fillRect(0, 0, s, s);
+    speckle(ctx, s, 3000, 1.2, [rgb(base, 0.97), rgb(base, 1.03)], rand);
+  });
+}
+
+function brushed(base) {
+  const rand = rng(13);
+  return canvasTex(512, (ctx, s) => {
+    ctx.fillStyle = rgb(base);
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 1500; i++) {
+      ctx.fillStyle = rgb(base, 0.85 + rand() * 0.3);
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(rand() * s, rand() * s, 40 + rand() * 200, 1);
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
+// ---------- the color → look table ----------
+
+// Keyed by the part colors in existing.py / design.py. tile = metres per texture repeat.
+const LOOKS = {
+  "0.62,0.48,0.32": { name: "floor", tex: planks, tile: 1.27, rough: 0.55 },
+  "0.85,0.85,0.82": { name: "walls", tex: paint, color: [0.93, 0.92, 0.88], tile: 0.6, rough: 0.9 },
+  "0.95,0.55,0.35": { name: "walls 1-3 / island end walls", tex: paint, color: [0.93, 0.92, 0.88], tile: 0.6, rough: 0.9 },
+  "0.75,0.72,0.65": { name: "soffit", tex: paint, color: [0.93, 0.92, 0.88], tile: 0.6, rough: 0.9 },
+  "0.95,0.95,0.92": { name: "vault", tex: paint, color: [0.96, 0.96, 0.94], tile: 0.6, rough: 0.95, ceiling: true },
+  "0.90,0.88,0.80": { name: "dropped ceiling", tex: paint, color: [0.96, 0.96, 0.94], tile: 0.6, rough: 0.95, ceiling: true },
+  "0.55,0.42,0.30": { name: "stairs", tex: (c) => grain(c, { lines: 200, alpha: 0.4 }), tile: 0.5, rough: 0.5 },
+  "0.55,0.45,0.35": { name: "bench", tex: (c) => grain(c, { lines: 200, alpha: 0.4 }), tile: 0.5, rough: 0.5 },
+  "0.35,0.35,0.38": { name: "counter", tex: stone, tile: 0.8, rough: 0.25 },
+  "0.42,0.42,0.45": { name: "cabinets", tex: grain, tile: 0.6, rough: 0.6 },
+  "0.80,0.80,0.85": { name: "fridge", tex: brushed, tile: 0.5, rough: 0.35, metal: 0.85 },
+  "0.78,0.78,0.82": { name: "dishwasher", tex: brushed, tile: 0.5, rough: 0.35, metal: 0.85 },
+  "0.75,0.76,0.78": { name: "hood", tex: brushed, tile: 0.5, rough: 0.3, metal: 0.9 },
+  "0.10,0.10,0.12": { name: "cooktop / oven glass", rough: 0.08, metal: 0.3 },
+  "0.55,0.75,0.95": { name: "glass", glass: true },
+};
+
+const materials = new Map();
+function lookFor(src) {
+  const c = src.color;
+  const key = [c.r, c.g, c.b].map((v) => v.toFixed(2)).join(",");
+  if (materials.has(key)) return materials.get(key);
+  const look = LOOKS[key] ?? { name: `unmapped ${key}`, rough: 0.8 };
+  let m;
+  if (look.glass) {
+    m = new THREE.MeshPhysicalMaterial({ color: 0xdfeefa, transparent: true, opacity: 0.12, roughness: 0.02,
+      metalness: 0, side: THREE.DoubleSide, depthWrite: false });
+  } else {
+    const base = look.color ?? [c.r, c.g, c.b];
+    m = new THREE.MeshStandardMaterial({ roughness: look.rough ?? 0.8, metalness: look.metal ?? 0,
+      side: THREE.DoubleSide });
+    if (look.tex) m.map = look.tex(base);
+    else m.color.setRGB(...base, THREE.SRGBColorSpace);
+  }
+  m.userData = look;
+  materials.set(key, m);
+  return m;
+}
+
+// Box mapping: each vertex takes the two world axes its face lies in. Faces are flat, so a shared
+// normal per face keeps the texture continuous across it.
+function boxUV(mesh, tile) {
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  g.applyMatrix4(mesh.matrixWorld);
+  g.computeVertexNormals();
+  const p = g.attributes.position, n = g.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
+    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
+    else { u = p.getX(i); v = p.getY(i); }
+    uv[2 * i] = u / tile;
+    uv[2 * i + 1] = v / tile;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  mesh.geometry = g;
+  mesh.position.set(0, 0, 0);
+  mesh.quaternion.identity();
+  mesh.scale.set(1, 1, 1);
+}
+
+// ---------- scene ----------
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 200);
+
+// Ambient occlusion: the model has no bounce light, so corners and under-cabinet shadow come from here.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight,
+  { type: THREE.HalfFloatType, samples: 4 }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.addPass(new RenderPass(scene, camera));
+const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+ao.updateGtaoMaterial({ radius: 0.5, distanceFallOff: 1, thickness: 1, scale: 1.2 });
+composer.addPass(ao);
+composer.addPass(new OutputPass());
+
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7a66, 1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dd, 1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 });
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400),
+  new THREE.MeshStandardMaterial({ color: 0x5d6648, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -1.3;        // the kitchen is the split level's upper floor   [assumed]
+ground.receiveShadow = true;
+scene.add(ground);
+
+const models = {};              // name -> { root, meshes, ceilings, solids, floorBox }
+const cans = new THREE.Group();
+scene.add(cans);
+
+async function load(name) {
+  const gltf = await new GLTFLoader().loadAsync(`../${name}.glb`);
+  const root = gltf.scene;
+  root.updateMatrixWorld(true);
+  const meshes = [];
+  root.traverse((o) => o.isMesh && meshes.push(o));
+  const group = new THREE.Group();
+  const info = { root: group, meshes: [], ceilings: [], solids: [], floors: [] };
+  for (const o of meshes) {
+    const m = lookFor(o.material);
+    boxUV(o, m.userData.tile ?? 1);
+    o.material = m;
+    o.castShadow = !m.userData.glass;
+    o.receiveShadow = true;
+    group.add(o);
+    info.meshes.push(o);
+    if (m.userData.ceiling) info.ceilings.push(o);
+    else info.solids.push(o);
+    if (m.userData.name === "floor") info.floors.push(o);
+  }
+  info.box = new THREE.Box3().setFromObject(group);
+  models[name] = info;
+  return info;
+}
+
+// Recessed cans: a grid over the floor, each placed just under whatever ceiling is above it.
+function placeCans(info) {
+  cans.clear();
+  const ray = new THREE.Raycaster();
+  const b = info.box, step = 48 * IN;
+  for (let x = b.min.x + step / 2; x < b.max.x; x += step) {
+    for (let z = b.min.z + step / 2; z < b.max.z; z += step) {
+      ray.set(new THREE.Vector3(x, 1, z), new THREE.Vector3(0, -1, 0));
+      const down = ray.intersectObjects(info.floors)[0];
+      if (!down) continue;
+      ray.set(new THREE.Vector3(x, 1, z), new THREE.Vector3(0, 1, 0));
+      const up = ray.intersectObjects(info.ceilings)[0];
+      if (!up) continue;
+      const vault = up.object.material.userData.name === "vault";
+      if (vault && (Math.round((x - b.min.x) / step) % 2 || Math.round((z - b.min.z) / step) % 2)) continue;
+      const y = up.point.y - 0.02;
+      const light = new THREE.SpotLight(0xffe2b8, 0, 9, vault ? 1.2 : 0.95, 0.7, 2);
+      light.position.set(x, y, z);
+      light.target.position.set(x, 0, z);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(2.5 * IN, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfff4e0 }));
+      disc.rotation.x = Math.PI / 2;
+      disc.position.set(x, y - 0.002, z);
+      cans.add(light, light.target, disc);
+    }
+  }
+}
+
+// ---------- state + UI ----------
+
+const state = { model: "design", mode: "walk", time: "day", ceiling: "on" };
+const hint = document.getElementById("hint");
+const cross = document.getElementById("cross");
+
+function apply() {
+  for (const [name, info] of Object.entries(models)) {
+    info.root.visible = name === state.model;
+    for (const c of info.ceilings) c.visible = state.ceiling === "on";
+  }
+  const info = models[state.model];
+  if (info) placeCans(info);
+  const day = state.time === "day";
+  scene.background = new THREE.Color(day ? 0x9cc3e6 : 0x0b0e18);
+  hemi.intensity = day ? 0.35 : 0.02;
+  sun.intensity = day ? 5.5 : 0;
+  scene.environmentIntensity = day ? 0.55 : 0.05;
+  renderer.toneMappingExposure = day ? 1 : 1.1;
+  for (const o of cans.children) if (o.isSpotLight) o.intensity = day ? 0 : 18;
+  orbit.enabled = state.mode === "orbit";
+  cross.style.display = state.mode === "walk" ? "block" : "none";
+  hint.textContent = state.mode === "walk"
+    ? (matchMedia("(pointer: coarse)").matches
+      ? "Drag left half to walk, right half to look"
+      : "Click to look around · WASD / arrows to walk · Shift to hurry · Esc to release")
+    : "Drag to orbit · right-drag to pan · scroll to zoom";
+}
+
+for (const g of document.querySelectorAll(".group")) {
+  g.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const key = g.dataset.key;
+    if (state[key] === b.dataset.v) return;
+    state[key] = b.dataset.v;
+    for (const x of g.children) x.classList.toggle("on", x === b);
+    if (key === "mode") enterMode();
+    apply();
+  });
+}
+
+// ---------- orbit ----------
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.enabled = false;
+
+// ---------- walk ----------
+
+const walker = { pos: new THREE.Vector3(), yaw: 0, pitch: 0 };
+const keys = new Set();
+const touchMove = new THREE.Vector2();
+const ray = new THREE.Raycaster();
+
+function gl(x, y, z = 0) { return new THREE.Vector3(x * IN, z * IN, -y * IN); }
+
+function enterMode() {
+  if (state.mode === "orbit") {
+    document.exitPointerLock?.();
+    const b = models[state.model].box, c = b.getCenter(new THREE.Vector3());
+    orbit.target.copy(c).setY(0.5);
+    camera.position.copy(c).add(new THREE.Vector3(5.5, 9, 9));
+    state.ceiling = "off";
+    syncButtons();
+  } else {
+    // walk from wherever the orbit camera was looking, on the floor
+    const t = orbit.target;
+    if (floorAt(t.x, t.z, 0) !== null) walker.pos.set(t.x, floorAt(t.x, t.z, 0), t.z);
+    state.ceiling = "on";
+    syncButtons();
+  }
+}
+
+function syncButtons() {
+  for (const g of document.querySelectorAll(".group"))
+    for (const b of g.children) b.classList.toggle("on", b.dataset.v === state[g.dataset.key]);
+}
+
+function floorAt(x, z, feet) {
+  ray.set(new THREE.Vector3(x, feet + STEP_UP, z), new THREE.Vector3(0, -1, 0));
+  ray.far = STEP_UP + STEP_DOWN;
+  const hit = ray.intersectObjects(models[state.model].solids)[0];
+  ray.far = Infinity;
+  return hit ? hit.point.y : null;
+}
+
+function blocked(from, to) {
+  const d = new THREE.Vector3().subVectors(to, from).setY(0);
+  const len = d.length();
+  if (len === 0) return false;
+  d.normalize();
+  const solids = models[state.model].solids;
+  for (const h of [STEP_UP + 0.05, 1.0, 1.7]) {
+    ray.set(new THREE.Vector3(from.x, from.y + h, from.z), d);
+    ray.far = len + RADIUS;
+    if (ray.intersectObjects(solids).length) { ray.far = Infinity; return true; }
+  }
+  ray.far = Infinity;
+  return false;
+}
+
+function tryMove(dx, dz) {
+  const p = walker.pos;
+  const to = new THREE.Vector3(p.x + dx, p.y, p.z + dz);
+  if (blocked(p, to)) return false;
+  const y = floorAt(to.x, to.z, p.y);
+  if (y === null) return false;
+  p.set(to.x, y, to.z);
+  return true;
+}
+
+function stepWalk(dt) {
+  let f = 0, s = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) f += 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) f -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) s += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) s -= 1;
+  f += -touchMove.y;
+  s += touchMove.x;
+  const n = Math.hypot(f, s);
+  if (n > 0) {
+    const v = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? RUN : SPEED) * dt / Math.max(1, n);
+    const sin = Math.sin(walker.yaw), cos = Math.cos(walker.yaw);
+    const dx = (-sin * f + cos * s) * v, dz = (-cos * f - sin * s) * v;
+    if (!tryMove(dx, dz)) { tryMove(dx, 0) || tryMove(0, dz); }   // slide along walls
+  }
+  camera.position.set(walker.pos.x, walker.pos.y + EYE, walker.pos.z);
+  camera.rotation.set(walker.pitch, walker.yaw, 0, "YXZ");
+}
+
+function look(dx, dy, k) {
+  walker.yaw -= dx * k;
+  walker.pitch = Math.max(-1.45, Math.min(1.45, walker.pitch - dy * k));
+}
+
+const canvas = renderer.domElement;
+canvas.addEventListener("click", () => {
+  if (state.mode === "walk" && !matchMedia("(pointer: coarse)").matches) canvas.requestPointerLock();
+});
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, 0.0022);
+});
+addEventListener("keydown", (e) => keys.add(e.code));
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
+
+// touch: left half is a joystick, right half looks
+const touches = new Map();
+canvas.addEventListener("pointerdown", (e) => {
+  if (state.mode !== "walk" || e.pointerType !== "touch") return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY, move: e.clientX < innerWidth / 2 });
+});
+canvas.addEventListener("pointermove", (e) => {
+  const t = touches.get(e.pointerId);
+  if (!t) return;
+  if (t.move) touchMove.set((e.clientX - t.x) / 60, (e.clientY - t.y) / 60).clampLength(0, 1);
+  else { look(e.clientX - t.x, e.clientY - t.y, 0.005); t.x = e.clientX; t.y = e.clientY; }
+});
+const lift = (e) => {
+  const t = touches.get(e.pointerId);
+  if (t?.move) touchMove.set(0, 0);
+  touches.delete(e.pointerId);
+};
+canvas.addEventListener("pointerup", lift);
+canvas.addEventListener("pointercancel", lift);
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- go ----------
+
+const [design, existing] = await Promise.all([load("design"), load("existing")]);
+scene.add(design.root, existing.root);
+
+const c = design.box.getCenter(new THREE.Vector3());
+sun.position.set(c.x - 8, 7, c.z - 14);        // outside the window wall, afternoon-ish   [assumed]
+sun.target.position.copy(c);
+
+walker.pos.copy(gl(...START.pos));
+walker.pos.y = floorAt(walker.pos.x, walker.pos.z, 0) ?? 0;
+const dir = gl(...START.look).sub(walker.pos.clone().setY(EYE));
+walker.yaw = Math.atan2(-dir.x, -dir.z);
+walker.pitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+
+document.getElementById("loading").remove();
+apply();
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (state.mode === "walk") stepWalk(dt);
+  else orbit.update();
+  composer.render(dt);
+});
+
+// for headless screenshots: ?view=orbit&time=night etc.
+const q = new URLSearchParams(location.search);
+for (const k of Object.keys(state)) if (q.has(k)) state[k] = q.get(k);
+if (q.has("mode")) enterMode();
+if (q.has("ceiling")) state.ceiling = q.get("ceiling");
+syncButtons();
+apply();

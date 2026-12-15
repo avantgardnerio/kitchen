@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Walkthrough</title>
+<style>
+  :root { --bg: #111; --panel: rgba(20, 20, 22, 0.78); --text: #eee; --muted: #aaa; --accent: #e8a25c; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  #bar { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px;
+    pointer-events: none; }
+  .group { display: flex; background: var(--panel); border-radius: 8px; overflow: hidden; pointer-events: auto; }
+  .group button { background: none; border: 0; color: var(--muted); padding: 8px 12px; font: inherit; cursor: pointer; }
+  .group button.on { color: var(--text); background: rgba(255, 255, 255, 0.12); }
+  #hint { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--panel);
+    padding: 8px 14px; border-radius: 8px; color: var(--muted); text-align: center; max-width: calc(100% - 32px); }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.6); display: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); }
+  #pads { display: none; }
+  @media (pointer: coarse) { #pads { display: block; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loading">Loading…</div>
+<div id="bar">
+  <div class="group" data-key="model"><button data-v="design" class="on">Design</button><button data-v="existing">Existing</button></div>
+  <div class="group" data-key="mode"><button data-v="walk" class="on">Walk</button><button data-v="orbit">Orbit</button></div>
+  <div class="group" data-key="time"><button data-v="day" class="on">Day</button><button data-v="night">Night</button></div>
+  <div class="group" data-key="ceiling"><button data-v="on" class="on">Ceiling</button><button data-v="off">None</button></div>
+</div>
+<div id="cross"></div>
+<div id="hint"></div>
+<div id="pads"></div>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

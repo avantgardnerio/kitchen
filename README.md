@@ -3,6 +3,10 @@
 The kitchen level of 3213 Silverthorne Dr, modeled in code so the remodel can be designed against
 measured reality.
 
+**[Walk through it in the browser](https://avantgardnerio.github.io/kitchen/web/)** (three.js; `web/`). Locally:
+`python3 -m http.server` here, then open `/web/`. Textures are procedural and keyed by part color, so a
+new part color needs an entry in `LOOKS` in `web/viewer.js`.
+
 | | Plan, ceiling off | From over the parlor | From the parlor |
 |---|---|---|---|
 | **existing** | ![](images/existing_plan.png) | ![](images/existing_iso.png) | ![](images/existing_window_wall.png) |
