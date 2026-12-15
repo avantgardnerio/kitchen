@@ -25,6 +25,7 @@ Changes so far (Brent, 2026-12-14):
  16. Stools along the island's seating side, painted drywall on its back (cheaper than an oak panel;
      Brent, 2026-12-14), a stainless sink bowl, and the fridge's four doors and handles.
  17. A quartz backsplash from the counters up to the wall cabinets, window sills and hood.
+ 18. Fillers at both inside corners and beside the fridge, so doors and pulls clear what's next to them.
 
 Finishes (Rachel's "Kitchen colors" doc, 2026-12-14): white shaker uppers, wood shaker lowers, white
 quartz with a little sparkle, solid oak floor finished in place, creamy light-yellow walls, rounded
@@ -75,6 +76,9 @@ TOP_T = 1.5
 WOOD = (0.66, 0.50, 0.34)       # lower cabinets
 WHITE = (0.97, 0.97, 0.97)      # wall and tall cabinets
 TRIM = (0.96, 0.96, 0.95)       # painted panels in the cabinets' white, with no doors
+WOOD_PANEL = (0.66, 0.50, 0.36) # plain panels in the lower cabinets' wood, with no doors
+KICK = (0.11, 0.09, 0.08)       # toe kick, the same black web/viewer.js paints under base doors
+KICK_H = 4.0                    # and the same height                                  [assumed: standard]
 STEEL = (0.78, 0.78, 0.82)      # the dishwasher's color, reused for the sink
 NICKEL = (0.75, 0.76, 0.78)     # the hood's color, reused for handles and stool frames
 SEAT = (0.55, 0.45, 0.35)       # the bench's color
@@ -183,6 +187,31 @@ island_top = box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D, COUNTER_H - TOP
 below = box(-50, 400, 50, -400, -1, COUNTER_H - TOP_T)
 bases = [c & below for c in counter]
 tops = [c - below for c in counter]
+# Fillers (Brent, 2026-12-15): a plain strip where a run meets another run's face at an inside
+# corner, and where it meets the fridge, which stands proud of both runs. Without one, a door
+# hinged on that side swings its face and pull into the neighbor.               [assumed: 3", standard]
+FILLER = 3.0
+FRIDGE_Y = -(LEFT_RUN - FRIDGE_CUTOUT_W)       # the dining-side runs end here
+def carve(cabs, regions):
+    fill = []
+    for r in regions:
+        for i, c in enumerate(cabs):
+            f = c & r
+            if f.volume > 1e-6:
+                fill.append(f)
+                cabs[i] = c - r
+    return fill
+base_fillers = carve(bases, [
+    box(ex.COUNTER_D, ex.COUNTER_D + FILLER, 0, -ex.COUNTER_D, -1, COUNTER_H),        # window wall, at the corner
+    box(0, ex.COUNTER_D, -ex.COUNTER_D, -ex.COUNTER_D - FILLER, -1, COUNTER_H),       # dining side, at the corner
+    box(0, ex.COUNTER_D, FRIDGE_Y + FILLER, FRIDGE_Y, -1, COUNTER_H)])               # dining side, at the fridge
+kick_zone = box(-50, 400, 50, -400, -1, KICK_H)
+filler_kicks = [f & kick_zone for f in base_fillers]                    # so the kick runs unbroken
+base_fillers = [f - kick_zone for f in base_fillers]
+upper_fillers = carve(uppers, [
+    box(UPPER_D, UPPER_D + FILLER, 0, -UPPER_D, UPPER_Z0 - 1, ex.WALL_H + 1),
+    box(0, UPPER_D, -UPPER_D, -UPPER_D - FILLER, UPPER_Z0 - 1, ex.WALL_H + 1),
+    box(0, UPPER_D, FRIDGE_Y + FILLER, FRIDGE_Y, UPPER_Z0 - 1, ex.WALL_H + 1)])
 cooktop = box(COOK_X - COOKTOP[0] / 2, COOK_X + COOKTOP[0] / 2, -COOKTOP[2], -COOKTOP[2] - COOKTOP[1],
               COUNTER_H, COUNTER_H + 0.5)
 hood_z = COUNTER_H + HOOD_ABOVE
@@ -226,6 +255,9 @@ def parts(with_ceiling=True):
         part("nook tall cabinets", nook_talls, WHITE),
         part("bench", bench, (0.55, 0.45, 0.35)),
         part("wall cabinets", uppers, WHITE),
+        part("base fillers", base_fillers, WOOD_PANEL),
+        part("filler toe kicks", filler_kicks, KICK),
+        part("wall fillers", upper_fillers, TRIM),
         part("oven tower cabinets", tower, WHITE),
         part("oven and Advantium trim", housing, TRIM),
         part("oven and Advantium doors", faces, (0.8, 0.8, 0.85)),
