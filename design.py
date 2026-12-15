@@ -13,6 +13,7 @@ Changes so far (Brent, 2026-12-14):
   8. A standard 33" single-bowl undermount sink centered on the right window.
   9. A full-height cabinet on the dining-side wall, past the end of the base run, topping out at the
      outer wall height (where the vault starts) instead of following the slope.
+ 10. The fridge beside it, in place of the last 36" of the base run.
 """
 
 from build123d import *
@@ -27,6 +28,9 @@ WIN_L = (ex.WIN_L[0], ex.WIN_L[1], 42.0, ex.WIN_L[3])   # sill: 36" counter + a 
 COUNTER_H = 36.0          # new counters at the standard height (the old one is 35")    [assumed]
 LEFT_RUN = 96.0           # cabinets down the dining-side wall, from the window wall     [assumed]
 TALL = (36.0, 24.0)       # full-height cabinet after the base run: width, depth          [assumed]
+# Bosch B36CL80ENS spec sheet: cutout 72 x 36 x 25 (incl. 1" airflow); 35 5/8" wide, 24" deep
+# without doors, 28 3/4" with them.
+FRIDGE_CUTOUT_W, FRIDGE_W, FRIDGE_H, FRIDGE_D, FRIDGE_DOORS, FRIDGE_AIR = 36.0, 35.625, 72.0, 24.0, 4.75, 1.0
 
 # Cooktop (Monogram ZHU36RSTSS spec sheet) and hood (Zephyr ZSI-E36DS guide p.12), shifted right
 # from the windows' midpoint (X = 104.75) until the duct cover clears the flat ceiling's edge.
@@ -53,9 +57,13 @@ for x0, x1, sill, head in (WIN_L, ex.WIN_R):
     window_wall -= box(x0, x1, -1, ex.EXT_T + 1, sill, head)
 glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, ex.WIN_R)]
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
-           box(0, ex.COUNTER_D, -ex.COUNTER_D, -LEFT_RUN, 0, COUNTER_H)]          # down the dining-side wall
+           box(0, ex.COUNTER_D, -ex.COUNTER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), 0, COUNTER_H)]  # dining-side wall
 sink_w, sink_d, sink_depth, sink_back = SINK
 tall = box(0, TALL[1], -LEFT_RUN, -LEFT_RUN - TALL[0], 0, ex.WALL_H)
+fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the tall cabinet
+fridge = [box(FRIDGE_AIR, FRIDGE_AIR + FRIDGE_D, fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H),
+          box(FRIDGE_AIR + FRIDGE_D, FRIDGE_AIR + FRIDGE_D + FRIDGE_DOORS,
+              fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H)]
 counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d,
                   COUNTER_H - sink_depth, COUNTER_H + 1)
 
@@ -83,6 +91,7 @@ def parts(with_ceiling=True):
         part("counter", counter, (0.35, 0.35, 0.38)),
         part("island", island, (0.35, 0.35, 0.38)),
         part("tall cabinet", tall, (0.42, 0.42, 0.45)),
+        part("fridge", fridge, (0.8, 0.8, 0.85)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
     ]
