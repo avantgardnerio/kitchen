@@ -6,8 +6,7 @@ Changes so far (Brent, 2026-12-14):
   3. Take out the soffit along the window wall (over the sink at the right window).
   4. Knock down wall 3, with the counter leg and the soffit that ran along it.
   5. Base cabinets along the dining-side wall, meeting the window-wall counter in the corner.
-  6. Cooktop + hood centered between the windows; the dropped ceiling extended west so the hood's
-     duct cover sits entirely under it.
+  6. Cooktop + hood shifted right so the duct cover sits entirely under the existing dropped ceiling.
 """
 
 from build123d import *
@@ -22,16 +21,15 @@ WIN_L = (ex.WIN_L[0], ex.WIN_L[1], 42.0, ex.WIN_L[3])   # sill: 36" counter + a 
 COUNTER_H = 36.0          # new counters at the standard height (the old one is 35")    [assumed]
 LEFT_RUN = 96.0           # cabinets down the dining-side wall, from the window wall     [assumed]
 
-# Cooktop (Monogram ZHU36RSTSS spec sheet) and hood (Zephyr ZSI-E36DS guide p.12), centered between
-# the windows: X = 104.75.
-COOK_X = (WIN_L[1] + ex.WIN_R[0]) / 2
+# Cooktop (Monogram ZHU36RSTSS spec sheet) and hood (Zephyr ZSI-E36DS guide p.12), shifted right
+# from the windows' midpoint (X = 104.75) until the duct cover clears the flat ceiling's edge.
 COOKTOP = (36.0, 20.375, 2.5)          # width, depth, setback from the wall
 HOOD_W, HOOD_D, HOOD_H = 35.875, 21.9375, 12.375
 COVER_W, COVER_D = 10.5625, 8.5625
-HOOD_ABOVE = 30.0         # cooktop to hood bottom; the guide allows 24-34                 [assumed]
-# The flat ceiling now starts this far west (it was at wall 3's dining face, X = 107), so the cover
-# (X 99.5..110) sits under it with a ~2" margin. Framing ~10" more of drop is easy with wall 3 gone.
-DROP_X0 = COOK_X - COVER_W / 2 - 2.5
+HOOD_ABOVE = 28.0         # cooktop to hood bottom: the guide allows 24-34, and the standard cover
+                          # needs >= 28.5" from hood bottom to ceiling (p.12)          [assumed]
+REVEAL = 0.25             # cover to the edge of the flat ceiling                       [assumed]
+COOK_X = ex.DROPS[0][0] + REVEAL + COVER_W / 2
 
 window_wall = box(-ex.EXT_T, ex.E, 0, ex.EXT_T, 0, ex.WALL_H)
 for x0, x1, sill, head in (WIN_L, ex.WIN_R):
@@ -46,9 +44,6 @@ hood_z = COUNTER_H + HOOD_ABOVE
 canopy = loft([Plane.XY.offset(hood_z) * Pos(COOK_X, -HOOD_D / 2) * Rectangle(HOOD_W, HOOD_D),
                Plane.XY.offset(hood_z + HOOD_H) * Pos(COOK_X, -COVER_D / 2) * Rectangle(COVER_W, COVER_D)])
 cover = box(COOK_X - COVER_W / 2, COOK_X + COVER_W / 2, 0, -COVER_D, hood_z + HOOD_H, ex.WALL_H)
-drops = [(DROP_X0, ex.DROPS[0][1]) + ex.DROPS[0][2:]] + ex.DROPS[1:]
-dropped = Part() + [box(x0, x1, y0, y1, ex.WALL_H, ex.PEAK + ex.CEIL_T) for x0, x1, y0, y1 in drops]
-dropped &= ex.prism_yz(-ex.EXT_T, ex.E, [(ex.EXT_T, ex.WALL_H), (ex.RIDGE_Y, ex.PEAK), (-ex.ROOM_D - ex.EXT_T, ex.WALL_H)])
 
 
 def parts(with_ceiling=True):
@@ -67,7 +62,7 @@ def parts(with_ceiling=True):
     ]
     if with_ceiling:
         p.append(part("vault", ex.vault, (0.95, 0.95, 0.92), 0.15))
-        p.append(part("dropped ceiling", dropped, (0.9, 0.88, 0.8), 0.3))
+        p.append(part("dropped ceiling", ex.dropped, (0.9, 0.88, 0.8), 0.3))
     return p
 
 
@@ -78,7 +73,7 @@ if __name__ == "__main__":
     export_glb(Compound(children=parts(False)), OUT / "design_no_ceiling.glb")
     export_stl(Compound(children=parts()), str(OUT / "design.stl"))
     print(f"hood: centered at X = {COOK_X}, cover X {COOK_X - COVER_W / 2:.2f}..{COOK_X + COVER_W / 2:.2f}, "
-          f"flat ceiling now starts at X = {DROP_X0:.2f}; hood body clears the windows by "
+          f"flat ceiling starts at X = {ex.DROPS[0][0]}; hood body clears the windows by "
           f"{COOK_X - HOOD_W / 2 - WIN_L[1]:.1f}\" / {ex.WIN_R[0] - COOK_X - HOOD_W / 2:.1f}\"; "
           f"cover {ex.WALL_H - hood_z - HOOD_H:.1f}\" tall")
     print(f"counter: {ex.COUNTER_X1}\" along the window wall + {LEFT_RUN - ex.COUNTER_D}\" more down the dining-side wall")
