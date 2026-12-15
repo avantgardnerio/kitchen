@@ -11,8 +11,8 @@ Changes so far (Brent, 2026-12-14):
      between two matching full-height end walls: wall 1 trimmed to the island's depth, and a copy of
      it at the west end on wall 3's old line. Brent: keep the support and keep it symmetrical.
   8. A standard 33" single-bowl undermount sink centered on the right window.
-  9. A full-height cabinet on the dining-side wall, past the end of the base run, topping out at the
-     outer wall height (where the vault starts) instead of following the slope.
+  9. An oven tower on the dining-side wall, past the end of the base run: the Advantium over the wall
+     oven, topping out at the outer wall height (where the vault starts) instead of following the slope.
  10. The fridge beside it, in place of the last 36" of the base run.
 """
 
@@ -27,7 +27,10 @@ OUT = Path(__file__).parent
 WIN_L = (ex.WIN_L[0], ex.WIN_L[1], 42.0, ex.WIN_L[3])   # sill: 36" counter + a 6" splash [memory, 2026-12-10]
 COUNTER_H = 36.0          # new counters at the standard height (the old one is 35")    [assumed]
 LEFT_RUN = 96.0           # cabinets down the dining-side wall, from the window wall     [assumed]
-TALL = (36.0, 24.0)       # full-height cabinet after the base run: width, depth          [assumed]
+# Oven tower: both GE install guides call for a 30"-oven cabinet, ~33" wide. The appliance faces are
+# placeholders; take the cutout heights from the paper install guides.             [approximate]
+TOWER = (33.0, 24.0)
+FACES = [(18.0, 47.0), (50.0, 70.0)]    # wall oven, Advantium: bottom, top of each face  [approximate]
 # Bosch B36CL80ENS spec sheet: cutout 72 x 36 x 25 (incl. 1" airflow); 35 5/8" wide, 24" deep
 # without doors, 28 3/4" with them.
 FRIDGE_CUTOUT_W, FRIDGE_W, FRIDGE_H, FRIDGE_D, FRIDGE_DOORS, FRIDGE_AIR = 36.0, 35.625, 72.0, 24.0, 4.75, 1.0
@@ -59,8 +62,10 @@ glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), 0, COUNTER_H)]  # dining-side wall
 sink_w, sink_d, sink_depth, sink_back = SINK
-tall = box(0, TALL[1], -LEFT_RUN, -LEFT_RUN - TALL[0], 0, ex.WALL_H)
-fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the tall cabinet
+tower_y = -LEFT_RUN
+tower = box(0, TOWER[1], tower_y, tower_y - TOWER[0], 0, ex.WALL_H)
+faces = [box(TOWER[1], TOWER[1] + 0.5, tower_y - 1.5, tower_y - TOWER[0] + 1.5, z0, z1) for z0, z1 in FACES]
+fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the oven tower
 fridge = [box(FRIDGE_AIR, FRIDGE_AIR + FRIDGE_D, fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H),
           box(FRIDGE_AIR + FRIDGE_D, FRIDGE_AIR + FRIDGE_D + FRIDGE_DOORS,
               fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H)]
@@ -90,8 +95,9 @@ def parts(with_ceiling=True):
         part("island end walls", end_walls, (0.95, 0.55, 0.35)),
         part("counter", counter, (0.35, 0.35, 0.38)),
         part("island", island, (0.35, 0.35, 0.38)),
-        part("tall cabinet", tall, (0.42, 0.42, 0.45)),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
+        part("oven tower", tower, (0.42, 0.42, 0.45)),
+        part("oven and Advantium", faces, (0.1, 0.1, 0.12)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
     ]

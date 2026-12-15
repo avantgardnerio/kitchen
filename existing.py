@@ -119,7 +119,7 @@ window_wall = box(-EXT_T, E, 0, EXT_T, 0, WALL_H)
 for x0, x1, sill, head in (WIN_L, WIN_R):
     window_wall -= box(x0, x1, -1, EXT_T + 1, sill, head)
 far_wall = box(-EXT_T, ROOM_W + EXT_T, -ROOM_D, -ROOM_D - EXT_T, 0, WALL_H)  # openings unknown
-dining_wall = to_ceiling(-EXT_T, 0, 0, -ROOM_D)                             # openings unknown
+dining_wall = to_ceiling(-EXT_T, 0, 0, -ROOM_D)                             # nothing on it [Brent]
 parlor_east = to_ceiling(ROOM_W, ROOM_W + EXT_T, STAIR_Y[1], -ROOM_D)        # openings unknown [assumed]
 nook_east = to_ceiling(NOOK_X1, E, 0, STAIR_Y[0])                            # the landing is behind it
 stair_wall = to_ceiling(WALL1_X + INT_T, NOOK_X1, STAIR_Y[0], STAIR_Y[0] - INT_T, z0=STAIR_WALL_Z)
