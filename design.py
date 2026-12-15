@@ -21,8 +21,8 @@ Changes so far (Brent, 2026-12-14):
      rest of the window wall.
  14. A bench seat under the nook window, between those cabinets.
  15. The kitchen's dropped ceiling extended toward the parlor, out to the far edge of the island walls.
- 16. Stools along the island's seating side, a finished oak panel on its back instead of cabinet doors,
-     a stainless sink bowl, and the fridge's four doors and handles.
+ 16. Stools along the island's seating side, painted drywall on its back (cheaper than an oak panel;
+     Brent, 2026-12-14), a stainless sink bowl, and the fridge's four doors and handles.
 
 Finishes (Rachel's "Kitchen colors" doc, 2026-12-14): white shaker uppers, wood shaker lowers, white
 quartz with a little sparkle, solid oak floor finished in place, creamy light-yellow walls, rounded
@@ -71,7 +71,6 @@ TOP_T = 1.5
 
 # Finish colors, sampled from Rachel's photos; web/viewer.js keys its textures on them.     [approximate]
 WOOD = (0.66, 0.50, 0.34)       # lower cabinets
-PANEL = (0.66, 0.50, 0.36)      # the island's back: oak, no doors
 WHITE = (0.97, 0.97, 0.97)      # wall and tall cabinets
 STEEL = (0.78, 0.78, 0.82)      # the dishwasher's color, reused for the sink
 NICKEL = (0.75, 0.76, 0.78)     # the hood's color, reused for handles and stool frames
@@ -194,7 +193,7 @@ def parts(with_ceiling=True):
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
         part("island end walls", end_walls, (0.95, 0.55, 0.35)),
         part("base cabinets", bases + [island_base], WOOD),
-        part("island back panel", island_back, PANEL),
+        part("island back drywall", island_back, CREAM),
         part("sink", sink, STEEL),
         part("fridge handles", handles, NICKEL),
         part("stool seats", seats, SEAT),

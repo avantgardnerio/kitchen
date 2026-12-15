@@ -1,7 +1,7 @@
 ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');
-FILE_NAME('design','2026-12-14T18:58:22',('Author'),('Open CASCADE'),
+FILE_NAME('design','2026-12-14T19:05:21',('Author'),('Open CASCADE'),
   'Open CASCADE STEP processor 7.8','build123d','Unknown');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));
 ENDSEC;
@@ -13290,7 +13290,8 @@ SHAPE_REPRESENTATION_RELATIONSHIP() );
 #11279 = PRODUCT_DEFINITION_SHAPE('','',#11280);
 #11280 = PRODUCT_DEFINITION('design','',#11281,#11284);
 #11281 = PRODUCT_DEFINITION_FORMATION('','',#11282);
-#11282 = PRODUCT('island back panel','island back panel','',(#11283));
+#11282 = PRODUCT('island back drywall','island back drywall','',(#11283)
+  );
 #11283 = PRODUCT_CONTEXT('',#2,'mechanical');
 #11284 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');
 #11285 = SHAPE_REPRESENTATION('',(#11,#11286),#11290);

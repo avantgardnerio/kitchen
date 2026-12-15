@@ -273,7 +273,7 @@ const LOOKS = {
   "0.66,0.50,0.34": { name: "wood cabinets", door: "wood", plain: "0.66,0.50,0.36" },
   "0.97,0.97,0.97": { name: "white cabinets", door: "white", plain: "white panel" },
   "white panel": { name: "white cabinet sides", tex: paint, color: [0.965, 0.96, 0.945], tile: 0.6, rough: 0.45 },
-  "0.66,0.50,0.36": { name: "island back panel", apply: pbr("oak_veneer_01"), tile: 0.6, rough: 0.55 },
+  "0.66,0.50,0.36": { name: "wood cabinet sides", apply: pbr("oak_veneer_01"), tile: 0.6, rough: 0.55 },
   "0.93,0.93,0.91": { name: "quartz", tex: quartz, tile: 0.9, rough: 0.18 },
   // shared
   "0.62,0.48,0.32": { name: "oak floor", floor: true, apply: pbr("WoodFloor051"), tint: [1.05, 0.95, 0.82], tile: 27 * IN, rough: 0.35 },
