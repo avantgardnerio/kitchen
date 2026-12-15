@@ -204,8 +204,10 @@ function layoutOf(box) {
   return { kind: z0 > 20 ? "upper" : h > 60 ? "tall" : "base", h: Math.round(h * 4) / 4 };
 }
 
+// The texture is a pair of doors, the second mirrored, so neighbouring doors' pulls meet at the
+// stiles between them. An odd door out at the end of a run keeps the left one's pull.
 function shaker({ kind, h }, wood) {
-  const W = DOOR_W * PPI, H = Math.round(h * PPI);
+  const D = DOOR_W * PPI, W = 2 * D, H = Math.round(h * PPI);
   const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
   const color = mk(), bump = mk(), mr = mk();          // mr: roughness in G, metalness in B
   const cx = color.getContext("2d"), bx = bump.getContext("2d"), mx = mr.getContext("2d");
@@ -226,28 +228,30 @@ function shaker({ kind, h }, wood) {
     }
     const [z0, z1] = part.door, top = Y(z1), ht = (z1 - z0) * PPI;
     const rail = Math.min(2.5, (z1 - z0) / 4) * PPI;
-    // reveal around the door
-    cx.fillStyle = "rgba(0,0,0,0.55)"; cx.fillRect(0, top, W, gap); cx.fillRect(0, top, gap, ht);
-    bx.fillStyle = "#000"; bx.fillRect(0, top, W, gap); bx.fillRect(0, top, gap, ht);
-    // recessed center panel: shadow under the top rail and inside the left stile, light on the others
-    const px = gap + rail, py = top + gap + rail, pw = W - 2 * rail - gap, ph = ht - gap - 2 * rail;
-    bx.fillStyle = "#888"; bx.fillRect(px, py, pw, ph);
-    cx.fillStyle = "rgba(0,0,0,0.10)"; cx.fillRect(px, py, pw, ph);
-    cx.fillStyle = "rgba(0,0,0,0.30)"; cx.fillRect(px, py, pw, 3); cx.fillRect(px, py, 3, ph);
-    cx.fillStyle = "rgba(255,255,255,0.35)"; cx.fillRect(px, py + ph - 2, pw, 2); cx.fillRect(px + pw - 2, py, 2, ph);
-    // rounded brushed-nickel pull: horizontal on a drawer, vertical at the door's free edge
-    const len = 5 * PPI, thick = 0.5 * PPI;
-    let r;
-    if (part.pull === "mid") r = [W / 2 - len / 2, top + ht / 2 - thick / 2, len, thick];
-    else {
-      const x = W - rail / 2 - thick / 2;
-      r = part.pull === "top" ? [x, top + rail + gap, thick, len] : [x, top + ht - rail - len, thick, len];
-    }
-    const grad = cx.createLinearGradient(r[0], r[1], r[0] + r[2], r[1] + r[3]);
-    grad.addColorStop(0, "#d9dadb"); grad.addColorStop(0.5, "#a7a9ab"); grad.addColorStop(1, "#cfd0d2");
-    for (const [ctx, style] of [[cx, grad], [bx, "#fff"], [mx, "rgb(0,90,255)"]]) {
-      ctx.fillStyle = style;
-      ctx.beginPath(); ctx.roundRect(...r, thick / 2); ctx.fill();
+    for (const ox of [0, D]) {
+      // reveal around the door
+      cx.fillStyle = "rgba(0,0,0,0.55)"; cx.fillRect(ox, top, D, gap); cx.fillRect(ox, top, gap, ht);
+      bx.fillStyle = "#000"; bx.fillRect(ox, top, D, gap); bx.fillRect(ox, top, gap, ht);
+      // recessed center panel: shadow under the top rail and inside the left stile, light on the others
+      const px = ox + gap + rail, py = top + gap + rail, pw = D - 2 * rail - gap, ph = ht - gap - 2 * rail;
+      bx.fillStyle = "#888"; bx.fillRect(px, py, pw, ph);
+      cx.fillStyle = "rgba(0,0,0,0.10)"; cx.fillRect(px, py, pw, ph);
+      cx.fillStyle = "rgba(0,0,0,0.30)"; cx.fillRect(px, py, pw, 3); cx.fillRect(px, py, 3, ph);
+      cx.fillStyle = "rgba(255,255,255,0.35)"; cx.fillRect(px, py + ph - 2, pw, 2); cx.fillRect(px + pw - 2, py, 2, ph);
+      // rounded brushed-nickel pull: horizontal on a drawer, vertical at the door's free edge
+      const len = 5 * PPI, thick = 0.5 * PPI;
+      let r;
+      if (part.pull === "mid") r = [ox + D / 2 - len / 2, top + ht / 2 - thick / 2, len, thick];
+      else {
+        const x = ox === 0 ? D - rail / 2 - thick / 2 : D + gap + rail / 2 - thick / 2;
+        r = part.pull === "top" ? [x, top + rail + gap, thick, len] : [x, top + ht - rail - len, thick, len];
+      }
+      const grad = cx.createLinearGradient(r[0], r[1], r[0] + r[2], r[1] + r[3]);
+      grad.addColorStop(0, "#d9dadb"); grad.addColorStop(0.5, "#a7a9ab"); grad.addColorStop(1, "#cfd0d2");
+      for (const [ctx, style] of [[cx, grad], [bx, "#fff"], [mx, "rgb(0,90,255)"]]) {
+        ctx.fillStyle = style;
+        ctx.beginPath(); ctx.roundRect(...r, thick / 2); ctx.fill();
+      }
     }
   }
   const t = (c, srgb) => {
@@ -328,8 +332,8 @@ function lookFor(src, model, box) {
 }
 
 // Box mapping: each vertex takes the two world axes its face lies in. Faces are flat, so a shared
-// normal per face keeps the texture continuous across it. Cabinet faces instead map one door per
-// unit of u, fitted to the box's length, and the box's full height onto v.
+// normal per face keeps the texture continuous across it. Cabinet faces instead map a pair of doors
+// per unit of u, fitted to the box's length, and the box's full height onto v.
 function boxUV(mesh, look) {
   const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
   g.applyMatrix4(mesh.matrixWorld);
@@ -345,7 +349,7 @@ function boxUV(mesh, look) {
 function uvFor(g, look) {
   g.computeBoundingBox();
   const bb = g.boundingBox, tile = look.tile ?? 1;
-  const doors = (lo, hi) => Math.max(1, Math.round((hi - lo) / (DOOR_W * IN))) / (hi - lo);
+  const doors = (lo, hi) => Math.max(1, Math.round((hi - lo) / (DOOR_W * IN))) / 2 / (hi - lo);
   const p = g.attributes.position, n = g.attributes.normal;
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
@@ -371,24 +375,66 @@ const DEPTHS = [12, 24, 25.5].map((d) => d * IN);
 function frontOf(b, others) {
   const miss = (e) => Math.min(...DEPTHS.map((d) => Math.abs(e - d)));
   const axis = miss(b.max.x - b.min.x) <= miss(b.max.z - b.min.z) ? "x" : "z";
-  const ray = new THREE.Raycaster();
-  ray.far = 1 * IN + 0.01;
-  const covered = (sign) => {
-    let n = 0;
-    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-      const o = b.getCenter(new THREE.Vector3());
-      o.y = b.min.y + f * (b.max.y - b.min.y);
-      o[axis] = (sign > 0 ? b.max[axis] : b.min[axis]) - sign * 0.01;   // from just inside: a wall's
-      const d = new THREE.Vector3();                                    // surface is what's hit
-      d[axis] = sign;
-      ray.set(o, d);
-      if (ray.intersectObjects(others).length) n++;
-    }
-    return n;
-  };
-  const plus = covered(1), minus = covered(-1);
+  const plus = covered(b, axis, 1, others), minus = covered(b, axis, -1, others);
   frontOf.log?.push({ box: [b.min.x, b.max.x, b.min.z, b.max.z, b.min.y, b.max.y].map((v) => Math.round(v / IN)), axis, plus, minus });
   return plus === minus ? null : { axis, sign: plus < minus ? 1 : -1 };
+}
+
+// How much of a box's height, out of 5 samples, has something within an inch of its side.
+function covered(b, axis, sign, others) {
+  const ray = new THREE.Raycaster();
+  ray.far = 1 * IN + 0.01;
+  let n = 0;
+  for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const o = b.getCenter(new THREE.Vector3());
+    o.y = b.min.y + f * (b.max.y - b.min.y);
+    o[axis] = (sign > 0 ? b.max[axis] : b.min[axis]) - sign * 0.01;   // from just inside: a wall's
+    const d = new THREE.Vector3();                                    // surface is what's hit
+    d[axis] = sign;
+    ray.set(o, d);
+    if (ray.intersectObjects(others).length) n++;
+  }
+  return n;
+}
+
+// Where two runs meet at a corner, one run's front carries on behind the other's end. Doors are
+// fitted to the part of the front left in view, so the first door starts at the other run's face
+// instead of being cut off by it. Probed inch by inch at mid-height, like covered().
+function visibleSpan(b, front, axis, others) {
+  const ray = new THREE.Raycaster();
+  ray.far = 1 * IN + 0.01;
+  const d = new THREE.Vector3();
+  d[front.axis] = front.sign;
+  let best = [b.min[axis], b.max[axis]], run = null, bestLen = -1;
+  const end = () => { if (run && run[1] - run[0] > bestLen) { best = run; bestLen = run[1] - run[0]; } run = null; };
+  for (let t = b.min[axis] + IN / 2; t < b.max[axis]; t += IN) {
+    const o = b.getCenter(new THREE.Vector3());
+    o[axis] = t;
+    o[front.axis] = (front.sign > 0 ? b.max : b.min)[front.axis] - front.sign * 0.01;
+    ray.set(o, d);
+    if (ray.intersectObjects(others).length) { end(); continue; }
+    if (run) run[1] = Math.min(t + IN / 2, b.max[axis]);
+    else run = [Math.max(t - IN / 2, b.min[axis]), Math.min(t + IN / 2, b.max[axis])];
+  }
+  end();
+  return best;
+}
+
+// Map the front's u to doors across its visible span. A single door hinges on the side against a
+// wall, so its pull faces open space: the nook talls either side of the window then open toward
+// each other. The texture's left door has its pull at +u (the + end); half a pair on gives the
+// right door, pulled at the - end.
+function fitDoors(face, b, front, others) {
+  const axis = front.axis === "x" ? "z" : "x";
+  const [lo, hi] = visibleSpan(b, front, axis, others);
+  const n = Math.max(1, Math.round((hi - lo) / (DOOR_W * IN)));
+  const shift = n === 1 && covered(b, axis, 1, others) > covered(b, axis, -1, others) ? 0.5 : 0;
+  const p = face.geometry.attributes.position, uv = face.geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    const c = axis === "x" ? p.getX(i) : p.getZ(i);
+    uv.setX(i, (c - lo) * n / 2 / (hi - lo) + shift);
+  }
+  uv.needsUpdate = true;
 }
 
 
@@ -471,11 +517,12 @@ async function load(name) {
   for (const faces of cabinets.values()) {
     const box = new THREE.Box3();
     for (const f of faces) box.union(f.geometry.boundingBox);
-    const front = frontOf(box, info.meshes.filter((m) => !faces.includes(m)));
+    const others = info.meshes.filter((m) => !faces.includes(m));
+    const front = frontOf(box, others);
     if (!front) continue;
     const ai = front.axis === "x" ? 0 : 2;
     for (const f of faces) {
-      if (f.geometry.attributes.normal.array[ai] * front.sign > 0.9) continue;
+      if (f.geometry.attributes.normal.array[ai] * front.sign > 0.9) { fitDoors(f, box, front, others); continue; }
       const plain = lookFor(f.material.userData.plain, name);
       uvFor(f.geometry, plain.userData);
       f.material = plain;
