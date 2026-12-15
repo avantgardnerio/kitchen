@@ -288,6 +288,7 @@ const LOOKS = {
   "0.78,0.78,0.82": { name: "dishwasher", apply: steel, tile: 0.6 },
   "0.75,0.76,0.78": { name: "hood", apply: steel, tile: 0.6 },
   "0.10,0.10,0.12": { name: "cooktop / oven glass", rough: 0.08, metal: 0.3 },
+  "0.55,0.55,0.57": { name: "cooktop rings", rough: 0.3 },
   "0.55,0.75,0.95": { name: "glass", glass: true },
   "0.95,0.55,0.35": { name: "walls 1-3 / island end walls", tex: paint, color: PAINT, tile: 0.6, rough: 0.9, design: CREAM },
   "0.75,0.72,0.65": { name: "soffit", tex: paint, color: PAINT, tile: 0.6, rough: 0.9 },

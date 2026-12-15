@@ -217,6 +217,18 @@ upper_fillers = carve(uppers, [
     box(0, UPPER_D, FRIDGE_Y + FILLER, FRIDGE_Y, UPPER_Z0 - 1, ex.WALL_H + 1)])
 cooktop = box(COOK_X - COOKTOP[0] / 2, COOK_X + COOKTOP[0] / 2, -COOKTOP[2], -COOKTOP[2] - COOKTOP[1],
               COUNTER_H, COUNTER_H + 0.5)
+# Its five elements, scaled off the owner's manual's power-sharing drawing (p.8, 36" model; the
+# outline there is 28 px/in both ways): center from the left and rear edges, and the inner ring's
+# diameter. The two left ones sync for a griddle.                            [approximate: drawing]
+ELEMENTS = [(6.4, 5.4, 7.2), (6.4, 14.0, 7.2),      # left rear, left front
+            (18.0, 7.4, 10.9),                      # center
+            (29.5, 5.4, 6.2), (29.3, 14.0, 9.1)]    # right rear, right front
+RING_W = 0.2
+ring_x0, ring_y0 = COOK_X - COOKTOP[0] / 2, -COOKTOP[2]
+up = (Align.CENTER, Align.CENTER, Align.MIN)
+rings = [Pos(ring_x0 + dx, ring_y0 - dy, COUNTER_H + 0.5) * (Cylinder(d / 2, 0.02, align=up)
+                                                           - Cylinder(d / 2 - RING_W, 0.02, align=up))
+         for dx, dy, d in ELEMENTS]
 hood_z = COUNTER_H + HOOD_ABOVE
 canopy = loft([Plane.XY.offset(hood_z) * Pos(COOK_X, -HOOD_D / 2) * Rectangle(HOOD_W, HOOD_D),
                Plane.XY.offset(hood_z + HOOD_H) * Pos(COOK_X, -COVER_D / 2) * Rectangle(COVER_W, COVER_D)])
@@ -286,6 +298,7 @@ def parts(with_ceiling=True):
         part("oven and Advantium glass", face_glass, (0.1, 0.1, 0.12)),
         part("oven and Advantium handles", face_handles, NICKEL),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
+        part("cooktop rings", rings, (0.55, 0.55, 0.57)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
     ]
     if with_ceiling:
