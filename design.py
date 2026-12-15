@@ -4,7 +4,8 @@ Changes so far (Brent, 2026-12-14):
   1. Raise the left window's sill so the counter runs under it (same head).
   2. Extend the window-wall counter west, under the left window.
   3. Take out the soffit along the window wall (over the sink at the right window).
-  4. Knock down wall 3.
+  4. Knock down wall 3, with the counter leg and the soffit that ran along it.
+  5. Base cabinets along the dining-side wall, meeting the window-wall counter in the corner.
 """
 
 from build123d import *
@@ -16,14 +17,15 @@ from existing import box, part, export_glb
 OUT = Path(__file__).parent
 
 WIN_L = (ex.WIN_L[0], ex.WIN_L[1], 42.0, ex.WIN_L[3])   # sill: 36" counter + a 6" splash [memory, 2026-12-10]
-COUNTER_X0 = ex.WIN_L[0]                                  # to the left window's far edge [assumed]
+COUNTER_H = 36.0          # new counters at the standard height (the old one is 35")    [assumed]
+LEFT_RUN = 96.0           # cabinets down the dining-side wall, from the window wall     [assumed]
 
 window_wall = box(-ex.EXT_T, ex.E, 0, ex.EXT_T, 0, ex.WALL_H)
 for x0, x1, sill, head in (WIN_L, ex.WIN_R):
     window_wall -= box(x0, x1, -1, ex.EXT_T + 1, sill, head)
 glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, ex.WIN_R)]
-counter = [box(COUNTER_X0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, ex.COUNTER_H), ex.counter[1]]
-soffit = [ex.soffit[1]]   # the leg down wall 3's old line stays, hung from the dropped ceiling
+counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
+           box(0, ex.COUNTER_D, -ex.COUNTER_D, -LEFT_RUN, 0, COUNTER_H)]          # down the dining-side wall
 
 
 def parts(with_ceiling=True):
@@ -36,7 +38,6 @@ def parts(with_ceiling=True):
         part("wall 1", ex.wall1, (0.95, 0.55, 0.35)),
         part("wall 2", ex.wall2, (0.95, 0.55, 0.35)),
         part("counter", counter, (0.35, 0.35, 0.38)),
-        part("soffit", soffit, (0.75, 0.72, 0.65)),
         part("fridge", ex.fridge, (0.8, 0.8, 0.85)),
     ]
     if with_ceiling:
@@ -51,4 +52,4 @@ if __name__ == "__main__":
     export_glb(model, OUT / "design.glb")
     export_glb(Compound(children=parts(False)), OUT / "design_no_ceiling.glb")
     export_stl(Compound(children=parts()), str(OUT / "design.stl"))
-    print(f"counter: X {COUNTER_X0}..{ex.COUNTER_X1} = {ex.COUNTER_X1 - COUNTER_X0}\" along the window wall")
+    print(f"counter: {ex.COUNTER_X1}\" along the window wall + {LEFT_RUN - ex.COUNTER_D}\" more down the dining-side wall")
