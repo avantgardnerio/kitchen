@@ -272,6 +272,7 @@ const LOOKS = {
   "0.96,0.91,0.72": { name: "walls", color: CREAM, apply: pbr("beige_wall_001", { color: false, normal: 0.5 }), tile: 1.5, rough: 0.9 },
   "0.66,0.50,0.34": { name: "wood cabinets", door: "wood" },
   "0.97,0.97,0.97": { name: "white cabinets", door: "white" },
+  "0.66,0.50,0.36": { name: "island back panel", apply: pbr("oak_veneer_01"), tile: 0.6, rough: 0.55 },
   "0.93,0.93,0.91": { name: "quartz", tex: quartz, tile: 0.9, rough: 0.18 },
   // shared
   "0.62,0.48,0.32": { name: "oak floor", floor: true, apply: pbr("WoodFloor051"), tint: [1.05, 0.95, 0.82], tile: 27 * IN, rough: 0.35 },
@@ -640,6 +641,10 @@ const c = design.box.getCenter(new THREE.Vector3());
 sun.position.set(c.x - 8, 7, c.z - 14);        // outside the window wall, afternoon-ish   [assumed]
 sun.target.position.copy(c);
 
+// ?pos=x,y&look=x,y,z in model inches overrides the start view
+const qs = new URLSearchParams(location.search);
+if (qs.has("pos")) START.pos = qs.get("pos").split(",").map(Number);
+if (qs.has("look")) START.look = qs.get("look").split(",").map(Number);
 walker.pos.copy(gl(...START.pos));
 walker.pos.y = floorAt(walker.pos.x, walker.pos.z, 0) ?? 0;
 const dir = gl(...START.look).sub(walker.pos.clone().setY(EYE));

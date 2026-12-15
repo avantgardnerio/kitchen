@@ -21,11 +21,13 @@ Changes so far (Brent, 2026-12-14):
      rest of the window wall.
  14. A bench seat under the nook window, between those cabinets.
  15. The kitchen's dropped ceiling extended toward the parlor, out to the far edge of the island walls.
+ 16. Stools along the island's seating side, a finished oak panel on its back instead of cabinet doors,
+     a stainless sink bowl, and the fridge's four doors and handles.
 
 Finishes (Rachel's "Kitchen colors" doc, 2026-12-14): white shaker uppers, wood shaker lowers, white
 quartz with a little sparkle, solid oak floor finished in place, creamy light-yellow walls, rounded
-brushed-nickel pulls, Delft blue accents (her dishes and tiles). Which tall cabinets go white and which
-go wood isn't in the doc; they're wood here, like the tall pantry in her first photo.
+brushed-nickel pulls, Delft blue accents (her dishes and tiles). The tall cabinets are white (Brent,
+2026-12-14).
 """
 
 from build123d import *
@@ -68,8 +70,12 @@ ISLAND_TOP_D = 36.0            # top, including a 12" seating overhang          
 TOP_T = 1.5
 
 # Finish colors, sampled from Rachel's photos; web/viewer.js keys its textures on them.     [approximate]
-WOOD = (0.66, 0.50, 0.34)       # lower and tall cabinets
-WHITE = (0.97, 0.97, 0.97)      # wall cabinets
+WOOD = (0.66, 0.50, 0.34)       # lower cabinets
+PANEL = (0.66, 0.50, 0.36)      # the island's back: oak, no doors
+WHITE = (0.97, 0.97, 0.97)      # wall and tall cabinets
+STEEL = (0.78, 0.78, 0.82)      # the dishwasher's color, reused for the sink
+NICKEL = (0.75, 0.76, 0.78)     # the hood's color, reused for handles and stool frames
+SEAT = (0.55, 0.45, 0.35)       # the bench's color
 QUARTZ = (0.93, 0.93, 0.91)
 CREAM = (0.96, 0.91, 0.72)      # walls
 
@@ -105,19 +111,52 @@ nook_talls = [box(ex.RECESS_X0, ex.WIN_N[0], ex.RECESS_D, 0, 0, ex.WALL_H),
               box(ex.WIN_N[1], ex.NOOK_X1, ex.RECESS_D, 0, 0, ex.WALL_H)]
 BENCH_H = 18.0            # seat height                                               [assumed: standard]
 bench = box(ex.WIN_N[0], ex.WIN_N[1], ex.RECESS_D, 0, 0, BENCH_H)
-fridge = [box(FRIDGE_AIR, FRIDGE_AIR + FRIDGE_D, fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H),
-          box(FRIDGE_AIR + FRIDGE_D, FRIDGE_AIR + FRIDGE_D + FRIDGE_DOORS,
-              fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H)]
+# Its face, from the spec sheet p.2: French doors over the top 33 1/2", two freezer drawers below.
+FRIDGE_FRENCH = 33.5
+FRIDGE_MID_DRAWER = 13.0  # the middle drawer's height                              [approximate: photo]
+FRIDGE_GAP = 0.25
+fx0, fx1 = FRIDGE_AIR + FRIDGE_D, FRIDGE_AIR + FRIDGE_D + FRIDGE_DOORS
+fy0, fy1 = fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2
+fz_french, fz_mid = FRIDGE_H - FRIDGE_FRENCH, FRIDGE_H - FRIDGE_FRENCH - FRIDGE_MID_DRAWER
+g = FRIDGE_GAP / 2
+fridge = [box(FRIDGE_AIR, fx0, fy0, fy1, 0, FRIDGE_H),
+          box(fx0, fx1, fy0, fridge_y + g, fz_french + g, FRIDGE_H),             # French doors
+          box(fx0, fx1, fridge_y - g, fy1, fz_french + g, FRIDGE_H),
+          box(fx0, fx1, fy0, fy1, fz_mid + g, fz_french - g),                    # drawers
+          box(fx0, fx1, fy0, fy1, 0, fz_mid - g)]
+HANDLE_OUT, HANDLE_T = 1.25, 0.75       # bar handles: standoff, thickness           [approximate: photo]
+handles = [box(fx1, fx1 + HANDLE_OUT, fridge_y + 1.5 + HANDLE_T, fridge_y + 1.5, fz_french + 6, FRIDGE_H - 6),
+           box(fx1, fx1 + HANDLE_OUT, fridge_y - 1.5, fridge_y - 1.5 - HANDLE_T, fz_french + 6, FRIDGE_H - 6),
+           box(fx1, fx1 + HANDLE_OUT, fy0 - 4, fy1 + 4, fz_french - 2.5, fz_french - 2.5 + HANDLE_T),
+           box(fx1, fx1 + HANDLE_OUT, fy0 - 4, fy1 + 4, fz_mid - 2.5, fz_mid - 2.5 + HANDLE_T)]
 uppers.append(box(0, TOWER[1], -(LEFT_RUN - FRIDGE_CUTOUT_W), -LEFT_RUN, FRIDGE_H + 1, ex.WALL_H))  # over the fridge
 counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d,
                   COUNTER_H - sink_depth, COUNTER_H + 1)
+SINK_T = 0.0625           # bowl wall                                                  [assumed]
+sink = (box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d, COUNTER_H - sink_depth, COUNTER_H)
+        - box(SINK_X - sink_w / 2 + SINK_T, SINK_X + sink_w / 2 - SINK_T, -sink_back - SINK_T, -sink_back - sink_d + SINK_T,
+              COUNTER_H - sink_depth + SINK_T, COUNTER_H + 1))
 
 END_Y = (ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D)
 end_walls = [ex.to_ceiling(ex.WALL1_X, ex.WALL1_X + ex.INT_T, *END_Y),     # wall 1, trimmed
              ex.to_ceiling(ex.WALL3_X, ex.K, *END_Y)]                     # its twin on wall 3's line
 drops = [ex.DROPS[0][:3] + (END_Y[1],)] + ex.DROPS[1:]
 dropped = ex.make_dropped(drops)
-island_base = box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_CAB_D, 0, COUNTER_H - TOP_T)
+PANEL_T = 0.75
+island_base = box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_CAB_D + PANEL_T, 0, COUNTER_H - TOP_T)
+island_back = box(*ISLAND_X, ISLAND_Y0 - ISLAND_CAB_D + PANEL_T, ISLAND_Y0 - ISLAND_CAB_D, 0, COUNTER_H - TOP_T)
+# Counter stools on the seating side: ~26" per seat, seats 25" up for the 36" counter.   [assumed: standard]
+STOOL_PITCH, STOOL_R, SEAT_Z, SEAT_T = 26.0, 7.5, 25.0, 2.0
+n_stools = int((ISLAND_X[1] - ISLAND_X[0]) // STOOL_PITCH)
+stool_y = ISLAND_Y0 - ISLAND_TOP_D - 4.0          # tucked half under the overhang      [assumed]
+seats, frames = [], []
+for i in range(n_stools):
+    x = ISLAND_X[0] + (ISLAND_X[1] - ISLAND_X[0]) * (i + 0.5) / n_stools
+    up = (Align.CENTER, Align.CENTER, Align.MIN)
+    seats.append(Pos(x, stool_y, SEAT_Z) * Cylinder(STOOL_R, SEAT_T, align=up))
+    frames += [Pos(x, stool_y, 0) * Cylinder(8.0, 1.0, align=up),               # base
+               Pos(x, stool_y, 1.0) * Cylinder(1.0, SEAT_Z - 1.0, align=up),     # post
+               Pos(x, stool_y, 9.0) * Torus(6.5, 0.4)]                           # footring
 island_top = box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D, COUNTER_H - TOP_T, COUNTER_H)
 # The perimeter counters are solid blocks: split each into its cabinets and its top.
 below = box(-50, 400, 50, -400, -1, COUNTER_H - TOP_T)
@@ -140,13 +179,18 @@ def parts(with_ceiling=True):
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
         part("island end walls", end_walls, (0.95, 0.55, 0.35)),
         part("base cabinets", bases + [island_base], WOOD),
+        part("island back panel", island_back, PANEL),
+        part("sink", sink, STEEL),
+        part("fridge handles", handles, NICKEL),
+        part("stool seats", seats, SEAT),
+        part("stool frames", frames, NICKEL),
         part("countertops", tops + [island_top], QUARTZ),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
         part("dishwasher", dishwasher, (0.78, 0.78, 0.82)),
-        part("nook tall cabinets", nook_talls, WOOD),
+        part("nook tall cabinets", nook_talls, WHITE),
         part("bench", bench, (0.55, 0.45, 0.35)),
         part("wall cabinets", uppers, WHITE),
-        part("oven tower", tower, WOOD),
+        part("oven tower", tower, WHITE),
         part("oven and Advantium", faces, (0.1, 0.1, 0.12)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
