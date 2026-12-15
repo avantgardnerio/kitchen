@@ -1,0 +1,46 @@
+# kitchen
+
+The kitchen level of 3213 Silverthorne Dr, modeled in code so the remodel can be designed against
+measured reality.
+
+| Plan, ceiling off | From over the living room | Toward the window wall |
+|---|---|---|
+| ![plan](images/plan.png) | ![iso](images/iso.png) | ![window wall](images/window_wall.png) |
+
+**Status:** existing conditions only. Walls 1–3 (orange) are the three non-load-bearing walls in
+HIE letter CD63876. The new design comes next.
+
+## Where the numbers come from
+
+Every dimension in `existing.py` is a named constant tagged with its source:
+
+- **[laser] / [tape]**: Brent, 2026-12-14. These override the STL where they disagree.
+- **[STL]**: Brent's SketchUp model, `reference/silverthorne-sketchup.stl`. This is the baseline.
+- **[fit]**: derived from laser points. The vault is two planes at 3.24:12 that meet the walls at
+  93.2", fitted through two clean points on the window side. The 137" "peak" reading was discarded.
+- **[assumed]**: nothing measured it. These include the exterior wall thickness, and the far and
+  dining walls, whose openings aren't modeled.
+
+`images/compare.png` overlays sections of this model (black) on the SketchUp STL (red). The windows
+and wall 3 are meant to differ from the STL, because the laser readings replaced its numbers there.
+
+## Frame
+
+The origin is the floor at the inside corner of the dining-side wall and the window wall. +X runs
+along the window wall toward the kitchen, −Y goes into the room, +Z is up. Units are inches. To
+move the SketchUp STL into this frame, add (467, 25, 79).
+
+## Files
+
+| File | What |
+|---|---|
+| `existing.py` | The model ([build123d](https://github.com/gumyr/build123d)). Running it writes `existing.step`, `existing.glb`, `existing_no_ceiling.glb` and `existing.stl` (inches). |
+| `render.py` | Regenerates `images/` with [f3d](https://f3d.app). |
+| `compare.py` | Overlays sections on the SketchUp STL → `images/compare.png`. |
+| `reference/` | Brent's SketchUp export ("Download → STL" from SketchUp Go), as received. |
+
+```
+/workspace/open-oswst/.venv/bin/python existing.py   # build123d 0.10.0 lives in that venv
+python3 render.py
+python3 -I compare.py
+```
