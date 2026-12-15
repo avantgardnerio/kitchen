@@ -193,7 +193,8 @@ function pbr(name, { color = true, normal = 1 } = {}) {
 // fit its length, and a layout by the box's height and elevation. Dimensions in inches.   [assumed]
 const DOOR_W = 18, PPI = 16;
 const LAYOUTS = {
-  base: (h) => [{ kick: [0, 4] }, { door: [4, h - 6.5], pull: "top" }, { door: [h - 6.5, h], pull: "mid" }],
+  base: (h) => h < 24 ? [{ kick: [0, 4] }, { door: [4, h], pull: "mid" }]     // a single drawer
+    : [{ kick: [0, 4] }, { door: [4, h - 6.5], pull: "top" }, { door: [h - 6.5, h], pull: "mid" }],
   upper: (h) => [{ door: [0, h], pull: "bottom" }],
   tall: (h) => [{ kick: [0, 4] }, { door: [4, 48], pull: "top" }, { door: [48, h], pull: "bottom" }],
 };
@@ -273,6 +274,7 @@ const LOOKS = {
   "0.66,0.50,0.34": { name: "wood cabinets", door: "wood", plain: "0.66,0.50,0.36" },
   "0.97,0.97,0.97": { name: "white cabinets", door: "white", plain: "white panel" },
   "white panel": { name: "white cabinet sides", tex: paint, color: [0.965, 0.96, 0.945], tile: 0.6, rough: 0.45 },
+  "0.96,0.96,0.95": { name: "white trim", tex: paint, color: [0.965, 0.96, 0.945], tile: 0.6, rough: 0.45 },
   "0.66,0.50,0.36": { name: "wood cabinet sides", apply: pbr("oak_veneer_01"), tile: 0.6, rough: 0.55 },
   "0.93,0.93,0.91": { name: "quartz", tex: quartz, tile: 0.9, rough: 0.18 },
   // shared

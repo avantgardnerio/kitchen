@@ -13,6 +13,7 @@ Changes so far (Brent, 2026-12-14):
   8. A standard 33" single-bowl undermount sink centered on the right window.
   9. An oven tower on the dining-side wall, past the end of the base run: the Advantium over the wall
      oven, topping out at the outer wall height (where the vault starts) instead of following the slope.
+     The appliances sit between a drawer base and a wall cabinet, not inside a tall cabinet.
  10. The fridge beside it, in place of the last 36" of the base run.
  11. Wall cabinets along the window wall (between the windows and the hood) and the dining-side wall,
      plus one over the fridge, all topping out at the outer wall height.
@@ -73,6 +74,7 @@ TOP_T = 1.5
 # Finish colors, sampled from Rachel's photos; web/viewer.js keys its textures on them.     [approximate]
 WOOD = (0.66, 0.50, 0.34)       # lower cabinets
 WHITE = (0.97, 0.97, 0.97)      # wall and tall cabinets
+TRIM = (0.96, 0.96, 0.95)       # painted panels in the cabinets' white, with no doors
 STEEL = (0.78, 0.78, 0.82)      # the dishwasher's color, reused for the sink
 NICKEL = (0.75, 0.76, 0.78)     # the hood's color, reused for handles and stool frames
 SEAT = (0.55, 0.45, 0.35)       # the bench's color
@@ -90,7 +92,11 @@ counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),               
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), 0, COUNTER_H)]  # dining-side wall
 sink_w, sink_d, sink_depth, sink_back = SINK
 tower_y = -LEFT_RUN
-tower = box(0, TOWER[1], tower_y, tower_y - TOWER[0], 0, ex.WALL_H)
+# The appliances stack in the open between a drawer base below and a wall cabinet above, rather
+# than behind a tall cabinet's face (Brent, 2026-12-15); white trim fills the width between.
+tower = [box(0, TOWER[1], tower_y, tower_y - TOWER[0], 0, FACES[0][0]),
+         box(0, TOWER[1], tower_y, tower_y - TOWER[0], FACES[-1][1], ex.WALL_H)]
+housing = box(0, TOWER[1], tower_y, tower_y - TOWER[0], FACES[0][0], FACES[-1][1])
 # Each face: a stainless door with a black-glass control strip along the top, a black-glass window
 # and a bar handle across it.                                                         [approximate: photos]
 CONTROL_H, WINDOW_INSET, HANDLE_DROP = 3.5, 4.0, 6.0
@@ -184,8 +190,8 @@ canopy = loft([Plane.XY.offset(hood_z) * Pos(COOK_X, -HOOD_D / 2) * Rectangle(HO
                Plane.XY.offset(hood_z + HOOD_H) * Pos(COOK_X, -COVER_D / 2) * Rectangle(COVER_W, COVER_D)])
 cover = box(COOK_X - COVER_W / 2, COOK_X + COVER_W / 2, 0, -COVER_D, hood_z + HOOD_H, ex.WALL_H)
 # Quartz backsplash (Brent, 2026-12-15): a slab on the wall from the counter up to whatever is above
-# it: a wall cabinet, a window sill or the hood. A gap too narrow for a cabinet stops at the lower of
-# its neighbors.                                                                  [assumed: 3/4" slab]
+# it: a wall cabinet, a window sill or the hood. A gap too narrow for a cabinet takes the higher of
+# its neighbors, so the hood's panel runs over to the window (Brent).             [assumed: 3/4" slab]
 SPLASH_T = 0.75
 over = sorted([(a, b, UPPER_Z0) for a, b in spans]
               + [(*WIN_L[:2], WIN_L[2]), (*ex.WIN_R[:2], ex.WIN_R[2]), (*hood_x, hood_z)])
@@ -193,7 +199,7 @@ runs = []
 for (a, b, z), nxt in zip(over, over[1:] + [(ex.COUNTER_X1, ex.COUNTER_X1, UPPER_Z0)]):
     runs.append((a, b, z))
     if nxt[0] > b:
-        runs.append((b, nxt[0], min(z, nxt[2])))
+        runs.append((b, nxt[0], max(z, nxt[2])))
 splash = [box(a, min(b, ex.COUNTER_X1), 0, -SPLASH_T, COUNTER_H, z) for a, b, z in runs if a < ex.COUNTER_X1]
 splash.append(box(0, SPLASH_T, -SPLASH_T, -(LEFT_RUN - FRIDGE_CUTOUT_W), COUNTER_H, UPPER_Z0))  # dining-side wall
 
@@ -220,7 +226,8 @@ def parts(with_ceiling=True):
         part("nook tall cabinets", nook_talls, WHITE),
         part("bench", bench, (0.55, 0.45, 0.35)),
         part("wall cabinets", uppers, WHITE),
-        part("oven tower", tower, WHITE),
+        part("oven tower cabinets", tower, WHITE),
+        part("oven and Advantium trim", housing, TRIM),
         part("oven and Advantium doors", faces, (0.8, 0.8, 0.85)),
         part("oven and Advantium glass", face_glass, (0.1, 0.1, 0.12)),
         part("oven and Advantium handles", face_handles, NICKEL),
