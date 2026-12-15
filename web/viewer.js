@@ -197,17 +197,21 @@ const LAYOUTS = {
     : [{ kick: [0, 4] }, { door: [4, h - 6.5], pull: "top" }, { door: [h - 6.5, h], pull: "mid" }],
   upper: (h) => [{ door: [0, h], pull: "bottom" }],
   tall: (h) => [{ kick: [0, 4] }, { door: [4, 48], pull: "top" }, { door: [48, h], pull: "bottom" }],
+  closet: (h) => [{ door: [0, h], pull: "knob" }],      // one coat-closet door, its box's full width
 };
 
-function layoutOf(box) {
+function layoutOf(box, look) {
   const h = (box.max.y - box.min.y) / IN, z0 = box.min.y / IN;
-  return { kind: z0 > 20 ? "upper" : h > 60 ? "tall" : "base", h: Math.round(h * 4) / 4 };
+  const r = (v) => Math.round(v * 4) / 4;
+  if (look.layout) return { kind: look.layout, h: r(h), w: r(Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / IN) };
+  return { kind: z0 > 20 ? "upper" : h > 60 ? "tall" : "base", h: r(h) };
 }
 
 // The texture is a pair of doors, the second mirrored, so neighbouring doors' pulls meet at the
-// stiles between them. An odd door out at the end of a run keeps the left one's pull.
-function shaker({ kind, h }, wood) {
-  const D = DOOR_W * PPI, W = 2 * D, H = Math.round(h * PPI);
+// stiles between them. An odd door out at the end of a run keeps the left one's pull. A layout
+// with its own width (the closet) is one door that wide.
+function shaker({ kind, h, w }, wood) {
+  const D = (w ?? DOOR_W) * PPI, W = 2 * D, H = Math.round(h * PPI);
   const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
   const color = mk(), bump = mk(), mr = mk();          // mr: roughness in G, metalness in B
   const cx = color.getContext("2d"), bx = bump.getContext("2d"), mx = mr.getContext("2d");
@@ -241,7 +245,10 @@ function shaker({ kind, h }, wood) {
       // rounded brushed-nickel pull: horizontal on a drawer, vertical at the door's free edge
       const len = 5 * PPI, thick = 0.5 * PPI;
       let r;
-      if (part.pull === "mid") r = [ox + D / 2 - len / 2, top + ht / 2 - thick / 2, len, thick];
+      if (part.pull === "knob") {                       // round, 36" up, near the free edge
+        const k = 2.25 * PPI, x = ox === 0 ? D - 2.75 * PPI - k / 2 : D + 2.75 * PPI - k / 2;
+        r = [x, Y(36) - k / 2, k, k];
+      } else if (part.pull === "mid") r = [ox + D / 2 - len / 2, top + ht / 2 - thick / 2, len, thick];
       else {
         const x = ox === 0 ? D - rail / 2 - thick / 2 : D + gap + rail / 2 - thick / 2;
         r = part.pull === "top" ? [x, top + rail + gap, thick, len] : [x, top + ht - rail - len, thick, len];
@@ -250,7 +257,7 @@ function shaker({ kind, h }, wood) {
       grad.addColorStop(0, "#d9dadb"); grad.addColorStop(0.5, "#a7a9ab"); grad.addColorStop(1, "#cfd0d2");
       for (const [ctx, style] of [[cx, grad], [bx, "#fff"], [mx, "rgb(0,90,255)"]]) {
         ctx.fillStyle = style;
-        ctx.beginPath(); ctx.roundRect(...r, thick / 2); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(...r, Math.min(r[2], r[3]) / 2); ctx.fill();
       }
     }
   }
@@ -278,6 +285,7 @@ const LOOKS = {
   "0.66,0.50,0.34": { name: "wood cabinets", door: "wood", plain: "0.66,0.50,0.36" },
   "0.97,0.97,0.97": { name: "white cabinets", door: "white", plain: "white panel" },
   "white panel": { name: "white cabinet sides", tex: paint, color: [0.965, 0.96, 0.945], tile: 0.6, rough: 0.45 },
+  "0.97,0.97,0.96": { name: "closet", door: "white", plain: "white panel", layout: "closet", hingeOpen: true },   // hinged on the dining side, knob by the niche (Brent)
   "0.96,0.96,0.95": { name: "white trim", tex: paint, color: [0.965, 0.96, 0.945], tile: 0.6, rough: 0.45 },
   "0.66,0.50,0.36": { name: "wood cabinet sides", apply: pbr("oak_veneer_01"), tile: 0.6, rough: 0.55 },
   "0.93,0.93,0.91": { name: "quartz", tex: quartz, tile: 0.9, rough: 0.18 },
@@ -308,8 +316,8 @@ function lookFor(src, model, box) {
   const key = c ? [c.r, c.g, c.b].map((v) => v.toFixed(2)).join(",") : src;
   let look = LOOKS[key] ?? { name: `unmapped ${key}`, rough: 0.8 };
   if (model === "design" && look.design) look = { ...look, color: look.design };
-  const layout = look.door ? layoutOf(box) : null;
-  const id = `${key}|${model === "design" && look.design ? "d" : ""}|${layout ? layout.kind + layout.h : ""}`;
+  const layout = look.door ? layoutOf(box, look) : null;
+  const id = `${key}|${model === "design" && look.design ? "d" : ""}|${layout ? layout.kind + layout.h + "x" + (layout.w ?? "") : ""}`;
   if (materials.has(id)) return materials.get(id);
   let m;
   if (look.glass) {
@@ -429,8 +437,9 @@ function visibleSpan(b, front, axis, others) {
 function fitDoors(face, b, front, others) {
   const axis = front.axis === "x" ? "z" : "x";
   const [lo, hi] = visibleSpan(b, front, axis, others);
-  const n = Math.max(1, Math.round((hi - lo) / (DOOR_W * IN)));
-  const shift = n === 1 && covered(b, axis, 1, others) > covered(b, axis, -1, others) ? 0.5 : 0;
+  const n = face.material.userData.layout?.w ? 1 : Math.max(1, Math.round((hi - lo) / (DOOR_W * IN)));
+  let shift = n === 1 && covered(b, axis, 1, others) > covered(b, axis, -1, others) ? 0.5 : 0;
+  if (face.material.userData.hingeOpen) shift = 0.5 - shift;   // this one hinges on the open side
   const p = face.geometry.attributes.position, uv = face.geometry.attributes.uv;
   for (let i = 0; i < uv.count; i++) {
     const c = axis === "x" ? p.getX(i) : p.getZ(i);

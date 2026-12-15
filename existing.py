@@ -77,6 +77,18 @@ COUNTER_D = 25.5
 COUNTER_X1 = 216.0
 SOFFIT_Z = 83.0     # soffit bottom                                          [laser 6'11"]
 SOFFIT_D = 13.0
+TOP_T = 1.5         # countertop                                             [assumed]
+
+# Sink and dishwasher: the remodel keeps both where they are (Brent, 2026-12-15), so design.py
+# builds them with these too, at its own counter height.
+SINK = (33.0, 19.0, 9.0, 4.0)   # bowl width, front-to-back, depth, setback from the wall   [assumed: standard]
+# The setback leaves 2 1/2" of counter in front of the bowl and 3 1/4" of deck behind it for the
+# faucet and air switch (Brent, 2026-12-15: 3" made the faucet too tight).
+SINK_X = (WIN_R[0] + WIN_R[1]) / 2
+SINK_T = 0.0625           # bowl wall                                                  [assumed]
+# Bosch SHP78CM5N spec sheet: cutout 33 7/8 x 24 x 24; the unit is 33 7/8 x 23 9/16 x 23 3/4.
+DW_CUTOUT_W, DW_W, DW_H, DW_D = 24.0, 23.5625, 33.875, 23.75
+DW_X0 = (WIN_R[1] + COUNTER_X1) / 2 - DW_CUTOUT_W / 2   # centered between the sink window and the counter's end
 
 # Stairs east of wall 1                                                     [STL]
 STAIR_Y = (-116.0, -152.0)
@@ -168,15 +180,52 @@ dropped = make_dropped(DROPS)
 wall3 = to_ceiling(WALL3_X, K, 0, WALL3_END)
 wall2 = [
     to_ceiling(WALL3_X, W2_SOLID_X1, W2_Y0, W2_Y1),
-    box(W2_SOLID_X1, NICHE_X1, W2_Y0, W2_Y1, 0, NICHE_SILL),
-    box(W2_SOLID_X1, WALL1_X, UPPER[0], UPPER[1], UPPER[2], UPPER[3]),
     to_ceiling(W2_SOLID_X1, WALL1_X, W2_Y1 + INT_T, W2_Y1),
 ]
 wall1 = to_ceiling(WALL1_X, WALL1_X + INT_T, *WALL1_Y)
 
-# Kitchen fit-out
+def make_sink(counter_h):
+    """The bowl under a counter at counter_h, and the hole it needs in that counter."""
+    w, d, depth, back = SINK
+    cut = box(SINK_X - w / 2, SINK_X + w / 2, -back, -back - d, counter_h - depth, counter_h + 1)
+    bowl = (box(SINK_X - w / 2, SINK_X + w / 2, -back, -back - d, counter_h - depth, counter_h)
+            - box(SINK_X - w / 2 + SINK_T, SINK_X + w / 2 - SINK_T, -back - SINK_T, -back - d + SINK_T,
+                  counter_h - depth + SINK_T, counter_h + 1))
+    return cut, bowl
+
+
+def make_dishwasher(counter_h):
+    """Its cutout under the top, the unit, and the dark parts of its face: the 800 Series pocket
+    handle near the top and a toe kick.                                    [approximate: photos]"""
+    cut = box(DW_X0, DW_X0 + DW_CUTOUT_W, 0, -COUNTER_D, 0, counter_h - TOP_T)
+    mid, front = DW_X0 + DW_CUTOUT_W / 2, -COUNTER_D
+    unit = box(mid - DW_W / 2, mid + DW_W / 2, front + DW_D, front, 0, DW_H)
+    dark = [box(mid - 6.0, mid + 6.0, front, front - 0.05, DW_H - 3.5, DW_H - 2.0),
+            box(mid - DW_W / 2, mid + DW_W / 2, front, front - 0.05, 0, 4.0)]
+    return cut, unit, dark
+
+
+# Kitchen fit-out: the L of base cabinets under a countertop, with the sink and dishwasher in it
 counter = [box(K, COUNTER_X1, 0, -COUNTER_D, 0, COUNTER_H),
            box(K, K + COUNTER_D, -COUNTER_D, WALL3_END, 0, COUNTER_H)]
+sink_cut, sink = make_sink(COUNTER_H)
+dw_cut, dishwasher, dw_dark = make_dishwasher(COUNTER_H)
+counter[0] -= sink_cut
+counter[0] -= dw_cut
+below = box(-50, 400, 50, -400, -1, COUNTER_H - TOP_T)
+bases = [c & below for c in counter]
+tops = [c - below for c in counter]
+# Wall 2's niche beside the fridge: base cabinets under a counter, and a wall cabinet across the back
+# of the niche and over the fridge. Both stop at the living-room wall.
+w2_back = W2_Y1 + INT_T
+bases.append(box(W2_SOLID_X1, NICHE_X1, W2_Y0, w2_back, 0, NICHE_SILL - TOP_T))
+tops.append(box(W2_SOLID_X1, NICHE_X1, W2_Y0, w2_back, NICHE_SILL - TOP_T, NICHE_SILL))
+uppers = [box(W2_SOLID_X1, WALL1_X, UPPER[0], w2_back, UPPER[2], UPPER[3])]
+# Right of the niche, in wall 2's solid block: a white closet, one big cabinet behind a coat-closet
+# door, with the wall carrying on above it (Brent, 2026-12-15).
+CLOSET_H = 80.0           # a standard door                                            [assumed]
+closet = box(WALL3_X, W2_SOLID_X1, W2_Y0, w2_back, 0, CLOSET_H)
+wall2[0] -= closet
 soffit = [box(K, COUNTER_X1, 0, -SOFFIT_D, SOFFIT_Z, WALL_H),
           box(K, K + SOFFIT_D, -SOFFIT_D, WALL3_END, SOFFIT_Z, WALL_H)]
 fridge = box(FRIDGE[0], FRIDGE[1], FRIDGE[2], FRIDGE[3], 0, FRIDGE[4])
@@ -199,7 +248,13 @@ def parts(with_ceiling=True):
         part("wall 1", wall1, (0.95, 0.55, 0.35)),
         part("wall 2", wall2, (0.95, 0.55, 0.35)),
         part("wall 3", wall3, (0.95, 0.55, 0.35)),
-        part("counter", counter, (0.35, 0.35, 0.38)),
+        part("base cabinets", bases, (0.66, 0.50, 0.34)),     # design.py's WOOD: shaker doors in the viewer
+        part("wall cabinets", uppers, (0.66, 0.50, 0.34)),
+        part("closet", closet, (0.97, 0.97, 0.96)),          # one tall door with a knob in the viewer
+        part("countertop", tops, (0.35, 0.35, 0.38)),
+        part("sink", sink, (0.78, 0.78, 0.82)),
+        part("dishwasher", dishwasher, (0.78, 0.78, 0.82)),
+        part("dishwasher handle and kick", dw_dark, (0.1, 0.1, 0.12)),
         part("soffit", soffit, (0.75, 0.72, 0.65)),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
     ]

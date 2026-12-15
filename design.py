@@ -52,8 +52,6 @@ FACES = [(18.0, 47.0), (50.0, 70.0)]    # wall oven, Advantium: bottom, top of e
 # Wall cabinets: 12" deep, 18" above the counter, up to the outer wall height        [assumed: standard]
 UPPER_D, UPPER_Z0 = 12.0, 36.0 + 18.0
 MIN_UPPER = 9.0           # skip gaps narrower than the narrowest stock cabinet         [assumed]
-# Bosch SHP78CM5N spec sheet: cutout 33 7/8 x 24 x 24; the unit is 33 7/8 x 23 9/16 x 23 3/4.
-DW_CUTOUT_W, DW_W, DW_H, DW_D = 24.0, 23.5625, 33.875, 23.75
 SINK_BASE_W = 36.0        # the cabinet the 33" sink sits in, centered on it         [assumed: standard]
 # Bosch B36CL80ENS spec sheet: cutout 72 x 36 x 25 (incl. 1" airflow); 35 5/8" wide, 24" deep
 # without doors, 28 3/4" with them.
@@ -71,7 +69,7 @@ ISLAND_X = (ex.K, ex.WALL1_X)  # between the end walls                          
 ISLAND_Y0 = ex.W2_Y0           # kitchen-side face where wall 2's was
 ISLAND_CAB_D = 24.0            # base cabinets                                            [assumed]
 ISLAND_TOP_D = 36.0            # top, including a 12" seating overhang                     [assumed]
-TOP_T = 1.5
+TOP_T = ex.TOP_T
 
 # Finish colors, sampled from Rachel's photos; web/viewer.js keys its textures on them.     [approximate]
 WOOD = (0.66, 0.50, 0.34)       # lower cabinets
@@ -86,10 +84,7 @@ SEAT = (0.55, 0.45, 0.35)       # the bench's color
 QUARTZ = (0.93, 0.93, 0.91)
 CREAM = (0.96, 0.91, 0.72)      # walls
 
-SINK = (33.0, 19.0, 9.0, 4.0)   # bowl width, front-to-back, depth, setback from the wall   [assumed: standard]
-# The setback leaves 2 1/2" of counter in front of the bowl and 3 1/4" of deck behind it for the
-# faucet and air switch (Brent, 2026-12-15: 3" made the faucet too tight).
-SINK_X = (ex.WIN_R[0] + ex.WIN_R[1]) / 2
+SINK, SINK_X = ex.SINK, ex.SINK_X     # the sink stays where it is
 
 REVEAL = 0.25             # cover to the edge of the flat ceiling                       [assumed]
 COOK_X = ex.DROPS[0][0] + REVEAL + COVER_W / 2
@@ -118,15 +113,10 @@ for z0, z1 in FACES:
     face_handles.append(box(fx + 0.05, fx + 0.05 + HANDLE_OUT, ty0 - 3.0, ty1 + 3.0,
                             z1 - CONTROL_H - HANDLE_DROP, z1 - CONTROL_H - HANDLE_DROP + HANDLE_T))
 fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the oven tower
-dw_x0 = (ex.WIN_R[1] + ex.COUNTER_X1) / 2 - DW_CUTOUT_W / 2   # under the wall cabinet right of the sink window
+dw_x0 = ex.DW_X0          # the dishwasher stays too, now under the wall cabinet right of the sink window
 assert dw_x0 >= SINK_X + SINK_BASE_W / 2, "dishwasher would hit the sink base"
-counter[0] -= box(dw_x0, dw_x0 + DW_CUTOUT_W, 0, -ex.COUNTER_D, 0, COUNTER_H - TOP_T)
-dw_mid = dw_x0 + DW_CUTOUT_W / 2
-dishwasher = box(dw_mid - DW_W / 2, dw_mid + DW_W / 2, -ex.COUNTER_D + DW_D, -ex.COUNTER_D, 0, DW_H)
-# Its face: the 800 Series pocket handle near the top and a dark toe kick.            [approximate: photos]
-dw_front = -ex.COUNTER_D
-dw_dark = [box(dw_mid - 6.0, dw_mid + 6.0, dw_front, dw_front - 0.05, DW_H - 3.5, DW_H - 2.0),
-           box(dw_mid - DW_W / 2, dw_mid + DW_W / 2, dw_front, dw_front - 0.05, 0, 4.0)]
+dw_cut, dishwasher, dw_dark = ex.make_dishwasher(COUNTER_H)
+counter[0] -= dw_cut
 hood_x = (COOK_X - HOOD_W / 2, COOK_X + HOOD_W / 2)
 taken = sorted([WIN_L[:2], ex.WIN_R[:2], hood_x])     # window-wall stretches with no room for uppers
 spans, x = [], 0.0
@@ -158,12 +148,8 @@ handles = [box(fx1, fx1 + HANDLE_OUT, fridge_y + 1.5 + HANDLE_T, fridge_y + 1.5,
            box(fx1, fx1 + HANDLE_OUT, fy0 - 4, fy1 + 4, fz_french - 2.5, fz_french - 2.5 + HANDLE_T),
            box(fx1, fx1 + HANDLE_OUT, fy0 - 4, fy1 + 4, fz_mid - 2.5, fz_mid - 2.5 + HANDLE_T)]
 uppers.append(box(0, TOWER[1], -(LEFT_RUN - FRIDGE_CUTOUT_W), -LEFT_RUN, FRIDGE_H + 1, ex.WALL_H))  # over the fridge
-counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d,
-                  COUNTER_H - sink_depth, COUNTER_H + 1)
-SINK_T = 0.0625           # bowl wall                                                  [assumed]
-sink = (box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d, COUNTER_H - sink_depth, COUNTER_H)
-        - box(SINK_X - sink_w / 2 + SINK_T, SINK_X + sink_w / 2 - SINK_T, -sink_back - SINK_T, -sink_back - sink_d + SINK_T,
-              COUNTER_H - sink_depth + SINK_T, COUNTER_H + 1))
+sink_cut, sink = ex.make_sink(COUNTER_H)
+counter[0] -= sink_cut
 
 END_Y = (ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D)
 end_walls = [ex.to_ceiling(ex.WALL1_X, ex.WALL1_X + ex.INT_T, *END_Y),     # wall 1, trimmed
@@ -320,8 +306,8 @@ if __name__ == "__main__":
     print(f"sink: centered at X = {SINK_X}, bowl X {SINK_X - SINK[0] / 2}..{SINK_X + SINK[0] / 2}; "
           f"counter between the cooktop and the sink: {SINK_X - SINK[0] / 2 - COOK_X - COOKTOP[0] / 2:.1f}\"")
     print("wall cabinets on the window wall: " + ", ".join(f"X {a:.1f}..{b:.1f} ({b - a:.1f}\")" for a, b in spans))
-    print(f"dishwasher: X {dw_x0}..{dw_x0 + DW_CUTOUT_W}; {dw_x0 - SINK_X - SINK_BASE_W / 2}\" from the sink base, "
-          f"{ex.COUNTER_X1 - dw_x0 - DW_CUTOUT_W}\" to the end of the counter")
+    print(f"dishwasher: X {dw_x0}..{dw_x0 + ex.DW_CUTOUT_W}; {dw_x0 - SINK_X - SINK_BASE_W / 2}\" from the sink base, "
+          f"{ex.COUNTER_X1 - dw_x0 - ex.DW_CUTOUT_W}\" to the end of the counter")
     print("nook tall cabinets: " + ", ".join(f"{w:.0f}\" wide" for w in
           (ex.WIN_N[0] - ex.RECESS_X0, ex.NOOK_X1 - ex.WIN_N[1])) + f", {ex.RECESS_D:.0f}\" deep")
     print(f"island: {ISLAND_X[1] - ISLAND_X[0]}\" x {ISLAND_TOP_D}\" top, {ISLAND_CAB_D}\" cabinets; "
