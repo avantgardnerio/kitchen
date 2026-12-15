@@ -4,7 +4,7 @@ The kitchen level of 3213 Silverthorne Dr, modeled in code so the remodel can be
 measured reality.
 
 **[Walk through it in the browser](https://avantgardnerio.github.io/kitchen/web/)** (three.js; `web/`). Locally:
-`python3 -m http.server` here, then open `/web/`. Textures are procedural and keyed by part color, so a
+`python3 -m http.server` here, then open `/web/`. Looks are keyed by part color, so a
 new part color needs an entry in `LOOKS` in `web/viewer.js`.
 
 Finishes follow Rachel's "Kitchen colors" doc: white shaker uppers, oak shaker lowers, white quartz,
