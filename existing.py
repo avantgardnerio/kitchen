@@ -47,6 +47,9 @@ CEIL_T = 6.0        # drawn thickness of the ceiling, not the trusses       [ass
 # Window wall openings: (x0, x1, sill, head)
 WIN_L = (27.0, 77.5, 33.0, 84.0)    # x1 [laser + tape: 77-78]; x0, sill, head [STL]
 WIN_R = (132.0, 179.0, 44.0, 78.0)  # x0 [laser]; width 47, sill, head [STL]
+WIN_N = (241.0, 287.0, 32.0, 77.0)  # the nook: 62" past WIN_R, 46" wide, head 6" below
+                                    # the 83" soffit bottom, 45" tall [Brent]
+WINDOWS = (WIN_L, WIN_R, WIN_N)
 
 # Wall 3 (kitchen / dining)
 WALL3_X = 107.0     # dining face; the kitchen face is 112                   [laser]
@@ -116,7 +119,7 @@ E = NOOK_X1 + INT_T   # east edge of everything
 floor = [box(-EXT_T, ROOM_W + EXT_T, EXT_T, -ROOM_D - EXT_T, -1.5, 0),
          box(ROOM_W + EXT_T, E, EXT_T, STAIR_Y[1], -1.5, 0)]
 window_wall = box(-EXT_T, E, 0, EXT_T, 0, WALL_H)
-for x0, x1, sill, head in (WIN_L, WIN_R):
+for x0, x1, sill, head in WINDOWS:
     window_wall -= box(x0, x1, -1, EXT_T + 1, sill, head)
 far_wall = box(-EXT_T, ROOM_W + EXT_T, -ROOM_D, -ROOM_D - EXT_T, 0, WALL_H)  # openings unknown
 dining_wall = to_ceiling(-EXT_T, 0, 0, -ROOM_D)                             # nothing on it [Brent]
@@ -131,7 +134,7 @@ vault = prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T,
                                   (-ROOM_D - EXT_T, WALL_H + CEIL_T), (RIDGE_Y, PEAK + CEIL_T),
                                   (EXT_T, WALL_H + CEIL_T)])
 dropped &= prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H)])
-glass = [box(x0, x1, EXT_T / 2 - 0.25, EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, WIN_R)]
+glass = [box(x0, x1, EXT_T / 2 - 0.25, EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in WINDOWS]
 
 # The three walls coming out
 wall3 = to_ceiling(WALL3_X, K, 0, WALL3_END)

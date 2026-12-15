@@ -65,9 +65,9 @@ REVEAL = 0.25             # cover to the edge of the flat ceiling               
 COOK_X = ex.DROPS[0][0] + REVEAL + COVER_W / 2
 
 window_wall = box(-ex.EXT_T, ex.E, 0, ex.EXT_T, 0, ex.WALL_H)
-for x0, x1, sill, head in (WIN_L, ex.WIN_R):
+for x0, x1, sill, head in (WIN_L, ex.WIN_R, ex.WIN_N):
     window_wall -= box(x0, x1, -1, ex.EXT_T + 1, sill, head)
-glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, ex.WIN_R)]
+glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, ex.WIN_R, ex.WIN_N)]
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), 0, COUNTER_H)]  # dining-side wall
 sink_w, sink_d, sink_depth, sink_back = SINK
