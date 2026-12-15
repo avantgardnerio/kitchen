@@ -5,7 +5,7 @@ Plan, window wall at the top. Walls 1-3 are the three non-load-bearing walls in 
     +---[L window]------[R window]---------------------------+   window wall (exterior, Y = 0)
     |                |  soffit + counter (L)  |                |
     |    dining      |3  kitchen (B)          |  breakfast     |
-    |    (A)         |   dropped ceiling      |  nook (E)      | landing
+    |    (A)         |   ..... dropped ceiling over B and E ....| landing
     |                                         |                |  (up)
     |   dining (G)   +-------- wall 2 --------+1--stair wall---+
     |                   (niche, fridge alcove) 1 [stairs up ->]
@@ -76,12 +76,13 @@ SOFFIT_D = 13.0
 STAIR_Y = (-116.0, -152.0)
 STAIR_X0, STAIR_RUN, STAIR_RISE, STAIR_N = 258.0, 9.0, 8.0, 7
 LANDING = (307.0, 342.0, 0.0, -116.0, 57.0)   # x0, x1, y0, y1, height; drawn solid underneath [assumed]
-STAIR_WALL_Z = 57.0  # the wall between the nook and the stairs starts at the landing height [STL]
+STAIR_WALL_Z = WALL_H  # the wall between the nook and the stairs rises from the dropped ceiling
+                     # [Brent; the STL hangs it down to 57"]
 
-# The kitchen's dropped ceiling: flat over B, from wall 3 to wall 1's line and back to wall 2.
-# Brent: "dropped in B but not E". Edges from the STL's step at X = 224; height = where the vault
-# meets the window wall [assumed].
-DROP = (107.0, 224.0, 0.0, -99.0)
+# Dropped ceiling: flat over the kitchen (B: wall 3 to wall 1's line, back to wall 2) and the nook
+# (E: on to the landing's wall, back to the stair wall), the same height in both [Brent].
+# Its height = where the vault meets the window wall [assumed].
+DROPS = [(107.0, 224.0, 0.0, -99.0), (224.0, 307.0, 0.0, -116.0)]
 
 K = WALL3_X + INT_T  # the kitchen face of wall 3, where the soffit turns
 
@@ -125,7 +126,7 @@ stair_wall = to_ceiling(WALL1_X + INT_T, NOOK_X1, STAIR_Y[0], STAIR_Y[0] - INT_T
 steps = [box(STAIR_X0 + i * STAIR_RUN, STAIR_X0 + (i + 1) * STAIR_RUN, *STAIR_Y, 0, (i + 1) * STAIR_RISE)
          for i in range(STAIR_N)]
 landing = box(LANDING[0], LANDING[1], LANDING[2], LANDING[3], 0, LANDING[4])
-dropped = box(DROP[0], DROP[1], DROP[2], DROP[3], WALL_H, PEAK + CEIL_T)
+dropped = Part() + [box(x0, x1, y0, y1, WALL_H, PEAK + CEIL_T) for x0, x1, y0, y1 in DROPS]
 vault = prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H),
                                   (-ROOM_D - EXT_T, WALL_H + CEIL_T), (RIDGE_Y, PEAK + CEIL_T),
                                   (EXT_T, WALL_H + CEIL_T)])
