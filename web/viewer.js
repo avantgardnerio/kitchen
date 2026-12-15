@@ -270,8 +270,9 @@ const steel = (m) => { metal009(m); m.roughnessMap = null; m.roughness = 0.38; m
 const LOOKS = {
   // design finishes (Rachel's doc)
   "0.96,0.91,0.72": { name: "walls", color: CREAM, apply: pbr("beige_wall_001", { color: false, normal: 0.5 }), tile: 1.5, rough: 0.9 },
-  "0.66,0.50,0.34": { name: "wood cabinets", door: "wood" },
-  "0.97,0.97,0.97": { name: "white cabinets", door: "white" },
+  "0.66,0.50,0.34": { name: "wood cabinets", door: "wood", plain: "0.66,0.50,0.36" },
+  "0.97,0.97,0.97": { name: "white cabinets", door: "white", plain: "white panel" },
+  "white panel": { name: "white cabinet sides", tex: paint, color: [0.965, 0.96, 0.945], tile: 0.6, rough: 0.45 },
   "0.66,0.50,0.36": { name: "island back panel", apply: pbr("oak_veneer_01"), tile: 0.6, rough: 0.55 },
   "0.93,0.93,0.91": { name: "quartz", tex: quartz, tile: 0.9, rough: 0.18 },
   // shared
@@ -295,8 +296,8 @@ const LOOKS = {
 
 const materials = new Map();
 function lookFor(src, model, box) {
-  const c = src.color;
-  const key = [c.r, c.g, c.b].map((v) => v.toFixed(2)).join(",");
+  const c = typeof src === "string" ? null : src.color;
+  const key = c ? [c.r, c.g, c.b].map((v) => v.toFixed(2)).join(",") : src;
   let look = LOOKS[key] ?? { name: `unmapped ${key}`, rough: 0.8 };
   if (model === "design" && look.design) look = { ...look, color: look.design };
   const layout = look.door ? layoutOf(box) : null;
@@ -309,7 +310,7 @@ function lookFor(src, model, box) {
   } else if (look.door) {
     m = shaker(layout, look.door === "wood");
   } else {
-    const base = look.color ?? [c.r, c.g, c.b];
+    const base = look.color ?? [c?.r ?? 1, c?.g ?? 1, c?.b ?? 1];
     m = new THREE.MeshStandardMaterial({ roughness: look.rough ?? 0.8, metalness: look.metal ?? 0,
       side: THREE.DoubleSide });
     if (look.tex) m.map = look.tex(base);
@@ -330,7 +331,16 @@ function lookFor(src, model, box) {
 function boxUV(mesh, look) {
   const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
   g.applyMatrix4(mesh.matrixWorld);
-  g.computeVertexNormals();
+  if (!g.attributes.normal) g.computeVertexNormals();   // the export's own normals point outward
+  g.computeBoundingSphere();         // the loader's bounds are pre-bake: raycasts would miss
+  uvFor(g, look);
+  mesh.geometry = g;
+  mesh.position.set(0, 0, 0);
+  mesh.quaternion.identity();
+  mesh.scale.set(1, 1, 1);
+}
+
+function uvFor(g, look) {
   g.computeBoundingBox();
   const bb = g.boundingBox, tile = look.tile ?? 1;
   const doors = (lo, hi) => Math.max(1, Math.round((hi - lo) / (DOOR_W * IN))) / (hi - lo);
@@ -350,11 +360,35 @@ function boxUV(mesh, look) {
     uv[2 * i + 1] = v;
   }
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  mesh.geometry = g;
-  mesh.position.set(0, 0, 0);
-  mesh.quaternion.identity();
-  mesh.scale.set(1, 1, 1);
 }
+
+// Doors go on a cabinet's front only. The export gives one mesh per face, grouped per solid. A box's depth axis is the plan extent nearest a stock cabinet
+// depth; along that axis the back is the side with more of its height against something (a wall,
+// the island panel). Appliance faces cover only part of a front, so they don't make it a back.
+const DEPTHS = [12, 24, 25.5].map((d) => d * IN);
+function frontOf(b, others) {
+  const miss = (e) => Math.min(...DEPTHS.map((d) => Math.abs(e - d)));
+  const axis = miss(b.max.x - b.min.x) <= miss(b.max.z - b.min.z) ? "x" : "z";
+  const ray = new THREE.Raycaster();
+  ray.far = 1 * IN + 0.01;
+  const covered = (sign) => {
+    let n = 0;
+    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const o = b.getCenter(new THREE.Vector3());
+      o.y = b.min.y + f * (b.max.y - b.min.y);
+      o[axis] = (sign > 0 ? b.max[axis] : b.min[axis]) - sign * 0.01;   // from just inside: a wall's
+      const d = new THREE.Vector3();                                    // surface is what's hit
+      d[axis] = sign;
+      ray.set(o, d);
+      if (ray.intersectObjects(others).length) n++;
+    }
+    return n;
+  };
+  const plus = covered(1), minus = covered(-1);
+  frontOf.log?.push({ box: [b.min.x, b.max.x, b.min.z, b.max.z, b.min.y, b.max.y].map((v) => Math.round(v / IN)), axis, plus, minus });
+  return plus === minus ? null : { axis, sign: plus < minus ? 1 : -1 };
+}
+
 
 // ---------- scene ----------
 
@@ -409,6 +443,7 @@ async function load(name) {
   root.updateMatrixWorld(true);
   const meshes = [];
   root.traverse((o) => o.isMesh && meshes.push(o));
+  const solidOf = new Map(meshes.map((o) => [o, o.parent]));     // before they're re-parented
   const group = new THREE.Group();
   const info = { root: group, meshes: [], ceilings: [], solids: [], floors: [] };
   for (const o of meshes) {
@@ -422,6 +457,27 @@ async function load(name) {
     if (m.userData.ceiling) info.ceilings.push(o);
     else info.solids.push(o);
     if (m.userData.floor) info.floors.push(o);
+  }
+  group.updateMatrixWorld(true);     // baked meshes still carry their old matrixWorld until this
+  const cabinets = new Map();
+  for (const o of info.meshes) {
+    if (!o.material.userData.door) continue;
+    const k = solidOf.get(o);
+    if (!cabinets.has(k)) cabinets.set(k, []);
+    cabinets.get(k).push(o);
+  }
+  for (const faces of cabinets.values()) {
+    const box = new THREE.Box3();
+    for (const f of faces) box.union(f.geometry.boundingBox);
+    const front = frontOf(box, info.meshes.filter((m) => !faces.includes(m)));
+    if (!front) continue;
+    const ai = front.axis === "x" ? 0 : 2;
+    for (const f of faces) {
+      if (f.geometry.attributes.normal.array[ai] * front.sign > 0.9) continue;
+      const plain = lookFor(f.material.userData.plain, name);
+      uvFor(f.geometry, plain.userData);
+      f.material = plain;
+    }
   }
   info.box = new THREE.Box3().setFromObject(group);
   models[name] = info;
@@ -632,6 +688,7 @@ addEventListener("resize", () => {
 
 // ---------- go ----------
 
+if (new URLSearchParams(location.search).has("debug")) frontOf.log = [];
 await preload(["WoodFloor051", "Metal009", "oak_veneer_01", "beige_wall_001"]
   .flatMap((n) => ["color", "normal", "rough"].map((m) => `${n}_${m}`)).filter((n) => n !== "beige_wall_001_color"));
 const [design, existing] = await Promise.all([load("design"), load("existing")]);
@@ -652,6 +709,7 @@ walker.yaw = Math.atan2(-dir.x, -dir.z);
 walker.pitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
 
 document.getElementById("loading").remove();
+if (frontOf.log) { const pre = document.createElement("pre"); pre.id = "debug"; pre.textContent = JSON.stringify(frontOf.log); document.body.append(pre); }
 apply();
 
 const clock = new THREE.Clock();

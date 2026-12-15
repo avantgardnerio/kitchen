@@ -91,13 +91,29 @@ counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),               
 sink_w, sink_d, sink_depth, sink_back = SINK
 tower_y = -LEFT_RUN
 tower = box(0, TOWER[1], tower_y, tower_y - TOWER[0], 0, ex.WALL_H)
-faces = [box(TOWER[1], TOWER[1] + 0.5, tower_y - 1.5, tower_y - TOWER[0] + 1.5, z0, z1) for z0, z1 in FACES]
+# Each face: a stainless door with a black-glass control strip along the top, a black-glass window
+# and a bar handle across it.                                                         [approximate: photos]
+CONTROL_H, WINDOW_INSET, HANDLE_DROP = 3.5, 4.0, 6.0
+HANDLE_OUT, HANDLE_T = 1.25, 0.75       # bar handles here and on the fridge: standoff, thickness
+ty0, ty1 = tower_y - 1.5, tower_y - TOWER[0] + 1.5
+fx = TOWER[1] + 0.5
+faces, face_glass, face_handles = [], [], []
+for z0, z1 in FACES:
+    faces.append(box(TOWER[1], fx, ty0, ty1, z0, z1))
+    face_glass += [box(fx, fx + 0.05, ty0 - 0.5, ty1 + 0.5, z1 - CONTROL_H, z1 - 0.5),
+                   box(fx, fx + 0.05, ty0 - WINDOW_INSET, ty1 + WINDOW_INSET, z0 + 3.0, z1 - CONTROL_H - HANDLE_DROP - 2.0)]
+    face_handles.append(box(fx + 0.05, fx + 0.05 + HANDLE_OUT, ty0 - 3.0, ty1 + 3.0,
+                            z1 - CONTROL_H - HANDLE_DROP, z1 - CONTROL_H - HANDLE_DROP + HANDLE_T))
 fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the oven tower
 dw_x0 = (ex.WIN_R[1] + ex.COUNTER_X1) / 2 - DW_CUTOUT_W / 2   # under the wall cabinet right of the sink window
 assert dw_x0 >= SINK_X + SINK_BASE_W / 2, "dishwasher would hit the sink base"
 counter[0] -= box(dw_x0, dw_x0 + DW_CUTOUT_W, 0, -ex.COUNTER_D, 0, COUNTER_H - TOP_T)
 dw_mid = dw_x0 + DW_CUTOUT_W / 2
 dishwasher = box(dw_mid - DW_W / 2, dw_mid + DW_W / 2, -ex.COUNTER_D + DW_D, -ex.COUNTER_D, 0, DW_H)
+# Its face: the 800 Series pocket handle near the top and a dark toe kick.            [approximate: photos]
+dw_front = -ex.COUNTER_D
+dw_dark = [box(dw_mid - 6.0, dw_mid + 6.0, dw_front, dw_front - 0.05, DW_H - 3.5, DW_H - 2.0),
+           box(dw_mid - DW_W / 2, dw_mid + DW_W / 2, dw_front, dw_front - 0.05, 0, 4.0)]
 hood_x = (COOK_X - HOOD_W / 2, COOK_X + HOOD_W / 2)
 taken = sorted([WIN_L[:2], ex.WIN_R[:2], hood_x])     # window-wall stretches with no room for uppers
 spans, x = [], 0.0
@@ -124,7 +140,6 @@ fridge = [box(FRIDGE_AIR, fx0, fy0, fy1, 0, FRIDGE_H),
           box(fx0, fx1, fridge_y - g, fy1, fz_french + g, FRIDGE_H),
           box(fx0, fx1, fy0, fy1, fz_mid + g, fz_french - g),                    # drawers
           box(fx0, fx1, fy0, fy1, 0, fz_mid - g)]
-HANDLE_OUT, HANDLE_T = 1.25, 0.75       # bar handles: standoff, thickness           [approximate: photo]
 handles = [box(fx1, fx1 + HANDLE_OUT, fridge_y + 1.5 + HANDLE_T, fridge_y + 1.5, fz_french + 6, FRIDGE_H - 6),
            box(fx1, fx1 + HANDLE_OUT, fridge_y - 1.5, fridge_y - 1.5 - HANDLE_T, fz_french + 6, FRIDGE_H - 6),
            box(fx1, fx1 + HANDLE_OUT, fy0 - 4, fy1 + 4, fz_french - 2.5, fz_french - 2.5 + HANDLE_T),
@@ -187,11 +202,14 @@ def parts(with_ceiling=True):
         part("countertops", tops + [island_top], QUARTZ),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
         part("dishwasher", dishwasher, (0.78, 0.78, 0.82)),
+        part("dishwasher handle and kick", dw_dark, (0.1, 0.1, 0.12)),
         part("nook tall cabinets", nook_talls, WHITE),
         part("bench", bench, (0.55, 0.45, 0.35)),
         part("wall cabinets", uppers, WHITE),
         part("oven tower", tower, WHITE),
-        part("oven and Advantium", faces, (0.1, 0.1, 0.12)),
+        part("oven and Advantium doors", faces, (0.8, 0.8, 0.85)),
+        part("oven and Advantium glass", face_glass, (0.1, 0.1, 0.12)),
+        part("oven and Advantium handles", face_handles, NICKEL),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
     ]
