@@ -14,6 +14,8 @@ Changes so far (Brent, 2026-12-14):
   9. An oven tower on the dining-side wall, past the end of the base run: the Advantium over the wall
      oven, topping out at the outer wall height (where the vault starts) instead of following the slope.
  10. The fridge beside it, in place of the last 36" of the base run.
+ 11. Wall cabinets along the window wall (between the windows and the hood) and the dining-side wall,
+     plus one over the fridge, all topping out at the outer wall height.
 """
 
 from build123d import *
@@ -31,6 +33,9 @@ LEFT_RUN = 96.0           # cabinets down the dining-side wall, from the window 
 # placeholders; take the cutout heights from the paper install guides.             [approximate]
 TOWER = (33.0, 24.0)
 FACES = [(18.0, 47.0), (50.0, 70.0)]    # wall oven, Advantium: bottom, top of each face  [approximate]
+# Wall cabinets: 12" deep, 18" above the counter, up to the outer wall height        [assumed: standard]
+UPPER_D, UPPER_Z0 = 12.0, 36.0 + 18.0
+MIN_UPPER = 9.0           # skip gaps narrower than the narrowest stock cabinet         [assumed]
 # Bosch B36CL80ENS spec sheet: cutout 72 x 36 x 25 (incl. 1" airflow); 35 5/8" wide, 24" deep
 # without doors, 28 3/4" with them.
 FRIDGE_CUTOUT_W, FRIDGE_W, FRIDGE_H, FRIDGE_D, FRIDGE_DOORS, FRIDGE_AIR = 36.0, 35.625, 72.0, 24.0, 4.75, 1.0
@@ -66,9 +71,19 @@ tower_y = -LEFT_RUN
 tower = box(0, TOWER[1], tower_y, tower_y - TOWER[0], 0, ex.WALL_H)
 faces = [box(TOWER[1], TOWER[1] + 0.5, tower_y - 1.5, tower_y - TOWER[0] + 1.5, z0, z1) for z0, z1 in FACES]
 fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the oven tower
+hood_x = (COOK_X - HOOD_W / 2, COOK_X + HOOD_W / 2)
+taken = sorted([WIN_L[:2], ex.WIN_R[:2], hood_x])     # window-wall stretches with no room for uppers
+spans, x = [], 0.0
+for a, b in taken + [(ex.COUNTER_X1, ex.COUNTER_X1)]:
+    if a - x >= MIN_UPPER:
+        spans.append((x, a))
+    x = max(x, b)
+uppers = [box(a, b, 0, -UPPER_D, UPPER_Z0, ex.WALL_H) for a, b in spans]
+uppers.append(box(0, UPPER_D, -UPPER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), UPPER_Z0, ex.WALL_H))  # dining-side wall
 fridge = [box(FRIDGE_AIR, FRIDGE_AIR + FRIDGE_D, fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H),
           box(FRIDGE_AIR + FRIDGE_D, FRIDGE_AIR + FRIDGE_D + FRIDGE_DOORS,
               fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H)]
+uppers.append(box(0, TOWER[1], -(LEFT_RUN - FRIDGE_CUTOUT_W), -LEFT_RUN, FRIDGE_H + 1, ex.WALL_H))  # over the fridge
 counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d,
                   COUNTER_H - sink_depth, COUNTER_H + 1)
 
@@ -96,6 +111,7 @@ def parts(with_ceiling=True):
         part("counter", counter, (0.35, 0.35, 0.38)),
         part("island", island, (0.35, 0.35, 0.38)),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
+        part("wall cabinets", uppers, (0.42, 0.42, 0.45)),
         part("oven tower", tower, (0.42, 0.42, 0.45)),
         part("oven and Advantium", faces, (0.1, 0.1, 0.12)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
@@ -119,6 +135,7 @@ if __name__ == "__main__":
           f"cover {ex.WALL_H - hood_z - HOOD_H:.1f}\" tall")
     print(f"sink: centered at X = {SINK_X}, bowl X {SINK_X - SINK[0] / 2}..{SINK_X + SINK[0] / 2}; "
           f"counter between the cooktop and the sink: {SINK_X - SINK[0] / 2 - COOK_X - COOKTOP[0] / 2:.1f}\"")
+    print("wall cabinets on the window wall: " + ", ".join(f"X {a:.1f}..{b:.1f} ({b - a:.1f}\")" for a, b in spans))
     print(f"island: {ISLAND_X[1] - ISLAND_X[0]}\" x {ISLAND_TOP_D}\" top, {ISLAND_CAB_D}\" cabinets; "
           f"aisle to the window-wall counter: {-ISLAND_Y0 - ex.COUNTER_D}\"")
     print(f"counter: {ex.COUNTER_X1}\" along the window wall + {LEFT_RUN - ex.COUNTER_D}\" more down the dining-side wall")
