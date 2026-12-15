@@ -96,10 +96,10 @@ STAIR_X0, STAIR_RUN, STAIR_RISE, STAIR_N = 258.0, 9.0, 8.0, 7
 STAIR_WALL_Z = WALL_H  # the wall between the nook and the stairs rises from the dropped ceiling
                      # [Brent; the STL hangs it down to 57"]
 
-# Dropped ceiling: flat over the kitchen (B: wall 3 to wall 1's line, back to wall 2) and the nook
-# (E: on to its east wall, back to the stair wall), the same height in both [Brent].
-# Its height = where the vault meets the window wall [assumed].
-DROPS = [(107.0, 224.0, 0.0, -99.0), (224.0, 307.0, 0.0, -116.0)]
+# Dropped ceiling: flat over the kitchen (B: wall 3 to wall 1's line, back to wall 2's living-room
+# face, over the niche and its cabinets) and the nook (E: on to its east wall, back to the stair
+# wall), the same height in both [Brent]. Its height = where the vault meets the window wall [assumed].
+DROPS = [(107.0, 224.0, 0.0, W2_Y1 + INT_T), (224.0, 307.0, 0.0, -116.0)]
 
 K = WALL3_X + INT_T  # the kitchen face of wall 3, where the soffit turns
 
@@ -221,6 +221,13 @@ w2_back = W2_Y1 + INT_T
 bases.append(box(W2_SOLID_X1, NICHE_X1, W2_Y0, w2_back, 0, NICHE_SILL - TOP_T))
 tops.append(box(W2_SOLID_X1, NICHE_X1, W2_Y0, w2_back, NICHE_SILL - TOP_T, NICHE_SILL))
 uppers = [box(W2_SOLID_X1, WALL1_X, UPPER[0], w2_back, UPPER[2], UPPER[3])]
+# Wall cabinets along the L, hung under the soffit (Brent, 2026-12-15): either side of the sink
+# window on the window wall, and down wall 3.                                   [assumed: 12" x 30"]
+L_UPPER_D, L_UPPER_H = 12.0, 30.0
+l_z0 = SOFFIT_Z - L_UPPER_H
+uppers += [box(K, WIN_R[0], 0, -L_UPPER_D, l_z0, SOFFIT_Z),
+           box(WIN_R[1], COUNTER_X1, 0, -L_UPPER_D, l_z0, SOFFIT_Z),
+           box(K, K + L_UPPER_D, -L_UPPER_D, WALL3_END, l_z0, SOFFIT_Z)]
 # Right of the niche, in wall 2's solid block: a white closet, one big cabinet behind a coat-closet
 # door, with the wall carrying on above it (Brent, 2026-12-15).
 CLOSET_H = 80.0           # a standard door                                            [assumed]

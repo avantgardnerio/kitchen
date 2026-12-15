@@ -390,19 +390,25 @@ function frontOf(b, others) {
   return plus === minus ? null : { axis, sign: plus < minus ? 1 : -1 };
 }
 
-// How much of a box's height, out of 5 samples, has something within an inch of its side.
+// How much of a box's side, out of 5 heights x 3 spots across it, has something within an inch.
+// Across as well as up, so a corner cabinet whose front is half behind the other run's end still
+// reads its wall side as the more covered one.
 function covered(b, axis, sign, others) {
   const ray = new THREE.Raycaster();
   ray.far = 1 * IN + 0.01;
+  const across = axis === "x" ? "z" : "x";
   let n = 0;
   for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-    const o = b.getCenter(new THREE.Vector3());
-    o.y = b.min.y + f * (b.max.y - b.min.y);
-    o[axis] = (sign > 0 ? b.max[axis] : b.min[axis]) - sign * 0.01;   // from just inside: a wall's
-    const d = new THREE.Vector3();                                    // surface is what's hit
-    d[axis] = sign;
-    ray.set(o, d);
-    if (ray.intersectObjects(others).length) n++;
+    for (const g of [0.2, 0.5, 0.8]) {
+      const o = new THREE.Vector3();
+      o.y = b.min.y + f * (b.max.y - b.min.y);
+      o[across] = b.min[across] + g * (b.max[across] - b.min[across]);
+      o[axis] = (sign > 0 ? b.max[axis] : b.min[axis]) - sign * 0.01;   // from just inside: a wall's
+      const d = new THREE.Vector3();                                    // surface is what's hit
+      d[axis] = sign;
+      ray.set(o, d);
+      if (ray.intersectObjects(others).length) n++;
+    }
   }
   return n;
 }
