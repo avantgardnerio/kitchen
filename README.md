@@ -14,9 +14,9 @@ HIE letter CD63876. The new design comes next.
 
 Rooms (Brent's names): **dining** west of wall 3 and wall 2; **kitchen** between them, plus the
 breakfast **nook** east of wall 1; **parlor** south of wall 2. The kitchen and the nook share a flat
-dropped ceiling at 93.2"; the dining room and parlor are under the vault. The stairs up to the
-landing are drawn from the STL; the stairs down and the openings in the dining, parlor and far walls
-aren't modeled.
+dropped ceiling at 93.2"; the dining room and parlor are under the vault. The stairs are drawn
+from the STL; east of the nook is open air down to the family room. The dining-side wall has no
+openings; any in the parlor and far walls aren't modeled.
 
 ## Where the numbers come from
 

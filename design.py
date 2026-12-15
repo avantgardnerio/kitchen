@@ -16,7 +16,11 @@ Changes so far (Brent, 2026-12-14):
  10. The fridge beside it, in place of the last 36" of the base run.
  11. Wall cabinets along the window wall (between the windows and the hood) and the dining-side wall,
      plus one over the fridge, all topping out at the outer wall height.
- 12. The dishwasher right of the sink, next to a 36" sink base.
+ 12. The dishwasher right of the sink, centered under the wall cabinet there.
+ 13. Full-height cabinets either side of the nook window, filling the 2' step-out flush with the
+     rest of the window wall.
+ 14. A bench seat under the nook window, between those cabinets.
+ 15. The kitchen's dropped ceiling extended toward the parlor, out to the far edge of the island walls.
 """
 
 from build123d import *
@@ -64,10 +68,7 @@ SINK_X = (ex.WIN_R[0] + ex.WIN_R[1]) / 2
 REVEAL = 0.25             # cover to the edge of the flat ceiling                       [assumed]
 COOK_X = ex.DROPS[0][0] + REVEAL + COVER_W / 2
 
-window_wall = box(-ex.EXT_T, ex.E, 0, ex.EXT_T, 0, ex.WALL_H)
-for x0, x1, sill, head in (WIN_L, ex.WIN_R, ex.WIN_N):
-    window_wall -= box(x0, x1, -1, ex.EXT_T + 1, sill, head)
-glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, ex.WIN_R, ex.WIN_N)]
+window_wall, glass = ex.make_window_wall((WIN_L, ex.WIN_R, ex.WIN_N))
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), 0, COUNTER_H)]  # dining-side wall
 sink_w, sink_d, sink_depth, sink_back = SINK
@@ -75,7 +76,8 @@ tower_y = -LEFT_RUN
 tower = box(0, TOWER[1], tower_y, tower_y - TOWER[0], 0, ex.WALL_H)
 faces = [box(TOWER[1], TOWER[1] + 0.5, tower_y - 1.5, tower_y - TOWER[0] + 1.5, z0, z1) for z0, z1 in FACES]
 fridge_y = -(LEFT_RUN - FRIDGE_CUTOUT_W / 2)       # centered in its cutout, against the oven tower
-dw_x0 = SINK_X + SINK_BASE_W / 2
+dw_x0 = (ex.WIN_R[1] + ex.COUNTER_X1) / 2 - DW_CUTOUT_W / 2   # under the wall cabinet right of the sink window
+assert dw_x0 >= SINK_X + SINK_BASE_W / 2, "dishwasher would hit the sink base"
 counter[0] -= box(dw_x0, dw_x0 + DW_CUTOUT_W, 0, -ex.COUNTER_D, 0, COUNTER_H - TOP_T)
 dw_mid = dw_x0 + DW_CUTOUT_W / 2
 dishwasher = box(dw_mid - DW_W / 2, dw_mid + DW_W / 2, -ex.COUNTER_D + DW_D, -ex.COUNTER_D, 0, DW_H)
@@ -88,6 +90,10 @@ for a, b in taken + [(ex.COUNTER_X1, ex.COUNTER_X1)]:
     x = max(x, b)
 uppers = [box(a, b, 0, -UPPER_D, UPPER_Z0, ex.WALL_H) for a, b in spans]
 uppers.append(box(0, UPPER_D, -UPPER_D, -(LEFT_RUN - FRIDGE_CUTOUT_W), UPPER_Z0, ex.WALL_H))  # dining-side wall
+nook_talls = [box(ex.RECESS_X0, ex.WIN_N[0], ex.RECESS_D, 0, 0, ex.WALL_H),
+              box(ex.WIN_N[1], ex.NOOK_X1, ex.RECESS_D, 0, 0, ex.WALL_H)]
+BENCH_H = 18.0            # seat height                                               [assumed: standard]
+bench = box(ex.WIN_N[0], ex.WIN_N[1], ex.RECESS_D, 0, 0, BENCH_H)
 fridge = [box(FRIDGE_AIR, FRIDGE_AIR + FRIDGE_D, fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H),
           box(FRIDGE_AIR + FRIDGE_D, FRIDGE_AIR + FRIDGE_D + FRIDGE_DOORS,
               fridge_y + FRIDGE_W / 2, fridge_y - FRIDGE_W / 2, 0, FRIDGE_H)]
@@ -98,6 +104,8 @@ counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_ba
 END_Y = (ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D)
 end_walls = [ex.to_ceiling(ex.WALL1_X, ex.WALL1_X + ex.INT_T, *END_Y),     # wall 1, trimmed
              ex.to_ceiling(ex.WALL3_X, ex.K, *END_Y)]                     # its twin on wall 3's line
+drops = [ex.DROPS[0][:3] + (END_Y[1],)] + ex.DROPS[1:]
+dropped = ex.make_dropped(drops)
 island = [box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_CAB_D, 0, COUNTER_H - TOP_T),
           box(*ISLAND_X, ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D, COUNTER_H - TOP_T, COUNTER_H)]
 cooktop = box(COOK_X - COOKTOP[0] / 2, COOK_X + COOKTOP[0] / 2, -COOKTOP[2], -COOKTOP[2] - COOKTOP[1],
@@ -113,13 +121,15 @@ def parts(with_ceiling=True):
         part("floor", ex.floor, (0.62, 0.48, 0.32)),
         part("exterior walls", [window_wall, ex.far_wall, ex.dining_wall, ex.parlor_east], (0.85, 0.85, 0.82)),
         part("nook and stair walls", [ex.nook_east, ex.stair_wall], (0.85, 0.85, 0.82)),
-        part("stairs and landing", ex.steps + [ex.landing], (0.55, 0.42, 0.3)),
+        part("stairs", ex.steps, (0.55, 0.42, 0.3)),
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
         part("island end walls", end_walls, (0.95, 0.55, 0.35)),
         part("counter", counter, (0.35, 0.35, 0.38)),
         part("island", island, (0.35, 0.35, 0.38)),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
         part("dishwasher", dishwasher, (0.78, 0.78, 0.82)),
+        part("nook tall cabinets", nook_talls, (0.42, 0.42, 0.45)),
+        part("bench", bench, (0.55, 0.45, 0.35)),
         part("wall cabinets", uppers, (0.42, 0.42, 0.45)),
         part("oven tower", tower, (0.42, 0.42, 0.45)),
         part("oven and Advantium", faces, (0.1, 0.1, 0.12)),
@@ -128,7 +138,7 @@ def parts(with_ceiling=True):
     ]
     if with_ceiling:
         p.append(part("vault", ex.vault, (0.95, 0.95, 0.92), 0.15))
-        p.append(part("dropped ceiling", ex.dropped, (0.9, 0.88, 0.8), 0.3))
+        p.append(part("dropped ceiling", dropped, (0.9, 0.88, 0.8), 0.3))
     return p
 
 
@@ -145,7 +155,10 @@ if __name__ == "__main__":
     print(f"sink: centered at X = {SINK_X}, bowl X {SINK_X - SINK[0] / 2}..{SINK_X + SINK[0] / 2}; "
           f"counter between the cooktop and the sink: {SINK_X - SINK[0] / 2 - COOK_X - COOKTOP[0] / 2:.1f}\"")
     print("wall cabinets on the window wall: " + ", ".join(f"X {a:.1f}..{b:.1f} ({b - a:.1f}\")" for a, b in spans))
-    print(f"dishwasher: X {dw_x0}..{dw_x0 + DW_CUTOUT_W}; counter left past it: {ex.COUNTER_X1 - dw_x0 - DW_CUTOUT_W}\"")
+    print(f"dishwasher: X {dw_x0}..{dw_x0 + DW_CUTOUT_W}; {dw_x0 - SINK_X - SINK_BASE_W / 2}\" from the sink base, "
+          f"{ex.COUNTER_X1 - dw_x0 - DW_CUTOUT_W}\" to the end of the counter")
+    print("nook tall cabinets: " + ", ".join(f"{w:.0f}\" wide" for w in
+          (ex.WIN_N[0] - ex.RECESS_X0, ex.NOOK_X1 - ex.WIN_N[1])) + f", {ex.RECESS_D:.0f}\" deep")
     print(f"island: {ISLAND_X[1] - ISLAND_X[0]}\" x {ISLAND_TOP_D}\" top, {ISLAND_CAB_D}\" cabinets; "
           f"aisle to the window-wall counter: {-ISLAND_Y0 - ex.COUNTER_D}\"")
     print(f"counter: {ex.COUNTER_X1}\" along the window wall + {LEFT_RUN - ex.COUNTER_D}\" more down the dining-side wall")

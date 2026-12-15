@@ -5,8 +5,8 @@ Plan, window wall at the top. Walls 1-3 are the three non-load-bearing walls in 
     +---[L window]------[R window]---------------------------+   window wall (exterior, Y = 0)
     |                |  soffit + counter (L)  |                |
     |    dining      |3  kitchen (B)          |  breakfast     |
-    |    (A)         |   ..... dropped ceiling over B and E ....| landing
-    |                                         |                |  (up)
+    |    (A)         |   ..... dropped ceiling over B and E ....| (open air down to
+    |                                         |                |  the family room)
     |   dining (G)   +-------- wall 2 --------+1--stair wall---+
     |                   (niche, fridge alcove) 1 [stairs up ->]
     |                                          1
@@ -31,7 +31,7 @@ OUT = Path(__file__).parent
 
 # Room
 ROOM_W = 294.0      # dining-side wall -> the parlor's east wall, 24'6"     [STL]
-NOOK_X1 = 307.0     # the nook runs further east, to the landing's wall      [STL]
+NOOK_X1 = 307.0     # the nook runs further east, to its east wall           [STL]
 ROOM_D = 278.875    # window wall -> far wall, 23'2 7/8"                    [laser]
 EXT_T = 5.5         # exterior walls                                        [assumed]
 INT_T = 5.0         # interior walls                                        [tape: wall 3]
@@ -50,6 +50,9 @@ WIN_R = (132.0, 179.0, 44.0, 78.0)  # x0 [laser]; width 47, sill, head [STL]
 WIN_N = (241.0, 287.0, 32.0, 77.0)  # the nook: 62" past WIN_R, 46" wide, head 6" below
                                     # the 83" soffit bottom, 45" tall [Brent]
 WINDOWS = (WIN_L, WIN_R, WIN_N)
+# The nook's stretch of the window wall sits 2' further out [Brent]. Where it steps out: assumed at
+# wall 1's line, where the kitchen's dropped ceiling meets the nook's.
+RECESS_X0, RECESS_D = 224.0, 24.0
 
 # Wall 3 (kitchen / dining)
 WALL3_X = 107.0     # dining face; the kitchen face is 112                   [laser]
@@ -75,15 +78,14 @@ COUNTER_X1 = 216.0
 SOFFIT_Z = 83.0     # soffit bottom                                          [laser 6'11"]
 SOFFIT_D = 13.0
 
-# Stairs up to the landing (Brent's split-level half floor), east of wall 1  [STL]
+# Stairs east of wall 1                                                     [STL]
 STAIR_Y = (-116.0, -152.0)
 STAIR_X0, STAIR_RUN, STAIR_RISE, STAIR_N = 258.0, 9.0, 8.0, 7
-LANDING = (307.0, 342.0, 0.0, -116.0, 57.0)   # x0, x1, y0, y1, height; drawn solid underneath [assumed]
 STAIR_WALL_Z = WALL_H  # the wall between the nook and the stairs rises from the dropped ceiling
                      # [Brent; the STL hangs it down to 57"]
 
 # Dropped ceiling: flat over the kitchen (B: wall 3 to wall 1's line, back to wall 2) and the nook
-# (E: on to the landing's wall, back to the stair wall), the same height in both [Brent].
+# (E: on to its east wall, back to the stair wall), the same height in both [Brent].
 # Its height = where the vault meets the window wall [assumed].
 DROPS = [(107.0, 224.0, 0.0, -99.0), (224.0, 307.0, 0.0, -116.0)]
 
@@ -118,23 +120,49 @@ def to_ceiling(x0, x1, y0, y1, z0=0.0):
 E = NOOK_X1 + INT_T   # east edge of everything
 floor = [box(-EXT_T, ROOM_W + EXT_T, EXT_T, -ROOM_D - EXT_T, -1.5, 0),
          box(ROOM_W + EXT_T, E, EXT_T, STAIR_Y[1], -1.5, 0)]
-window_wall = box(-EXT_T, E, 0, EXT_T, 0, WALL_H)
-for x0, x1, sill, head in WINDOWS:
-    window_wall -= box(x0, x1, -1, EXT_T + 1, sill, head)
+
+
+def wall_y(x):
+    """Inside face of the window wall at X = x."""
+    return RECESS_D if x >= RECESS_X0 else 0.0
+
+
+def make_window_wall(windows):
+    """The window wall with its 2' step out at the nook, the windows cut through; and their glass."""
+    wall = (box(-EXT_T, RECESS_X0, 0, EXT_T, 0, WALL_H)
+            + box(RECESS_X0 - EXT_T, RECESS_X0, EXT_T, RECESS_D + EXT_T, 0, WALL_H)     # the return
+            + box(RECESS_X0, E, RECESS_D, RECESS_D + EXT_T, 0, WALL_H))
+    panes = []
+    for x0, x1, sill, head in windows:
+        y = wall_y(x0)
+        wall -= box(x0, x1, y - 1, y + EXT_T + 1, sill, head)
+        panes.append(box(x0, x1, y + EXT_T / 2 - 0.25, y + EXT_T / 2 + 0.25, sill, head))
+    return wall, panes
+
+
+window_wall, glass = make_window_wall(WINDOWS)
+floor.append(box(RECESS_X0, E, EXT_T, RECESS_D, -1.5, 0))
 far_wall = box(-EXT_T, ROOM_W + EXT_T, -ROOM_D, -ROOM_D - EXT_T, 0, WALL_H)  # openings unknown
 dining_wall = to_ceiling(-EXT_T, 0, 0, -ROOM_D)                             # nothing on it [Brent]
 parlor_east = to_ceiling(ROOM_W, ROOM_W + EXT_T, STAIR_Y[1], -ROOM_D)        # openings unknown [assumed]
-nook_east = to_ceiling(NOOK_X1, E, 0, STAIR_Y[0])                            # the landing is behind it
+nook_east = to_ceiling(NOOK_X1, E, 0, STAIR_Y[0]) + box(NOOK_X1, E, 0, RECESS_D, 0, WALL_H)  # open air beyond
 stair_wall = to_ceiling(WALL1_X + INT_T, NOOK_X1, STAIR_Y[0], STAIR_Y[0] - INT_T, z0=STAIR_WALL_Z)
 steps = [box(STAIR_X0 + i * STAIR_RUN, STAIR_X0 + (i + 1) * STAIR_RUN, *STAIR_Y, 0, (i + 1) * STAIR_RISE)
          for i in range(STAIR_N)]
-landing = box(LANDING[0], LANDING[1], LANDING[2], LANDING[3], 0, LANDING[4])
-dropped = Part() + [box(x0, x1, y0, y1, WALL_H, PEAK + CEIL_T) for x0, x1, y0, y1 in DROPS]
+# East of the nook is open air down to the family room, half a story below [Brent]: nothing drawn there.
 vault = prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H),
                                   (-ROOM_D - EXT_T, WALL_H + CEIL_T), (RIDGE_Y, PEAK + CEIL_T),
                                   (EXT_T, WALL_H + CEIL_T)])
-dropped &= prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H)])
-glass = [box(x0, x1, EXT_T / 2 - 0.25, EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in WINDOWS]
+
+
+def make_dropped(drops):
+    """The flat ceiling over each (x0, x1, y0, y1), filled up to the vault, plus over the step-out."""
+    d = Part() + [box(x0, x1, y0, y1, WALL_H, PEAK + CEIL_T) for x0, x1, y0, y1 in drops]
+    d &= prism_yz(-EXT_T, E, [(EXT_T, WALL_H), (RIDGE_Y, PEAK), (-ROOM_D - EXT_T, WALL_H)])
+    return d + box(RECESS_X0, NOOK_X1, 0, RECESS_D, WALL_H, WALL_H + CEIL_T)   # flat over the step-out [assumed]
+
+
+dropped = make_dropped(DROPS)
 
 # The three walls coming out
 wall3 = to_ceiling(WALL3_X, K, 0, WALL3_END)
@@ -166,7 +194,7 @@ def parts(with_ceiling=True):
         part("floor", floor, (0.62, 0.48, 0.32)),
         part("exterior walls", [window_wall, far_wall, dining_wall, parlor_east], (0.85, 0.85, 0.82)),
         part("nook and stair walls", [nook_east, stair_wall], (0.85, 0.85, 0.82)),
-        part("stairs and landing", steps + [landing], (0.55, 0.42, 0.3)),
+        part("stairs", steps, (0.55, 0.42, 0.3)),
         part("glass", glass, (0.55, 0.75, 0.95), 0.4),
         part("wall 1", wall1, (0.95, 0.55, 0.35)),
         part("wall 2", wall2, (0.95, 0.55, 0.35)),
