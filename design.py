@@ -11,6 +11,8 @@ Changes so far (Brent, 2026-12-14):
      between two matching full-height end walls: wall 1 trimmed to the island's depth, and a copy of
      it at the west end on wall 3's old line. Brent: keep the support and keep it symmetrical.
   8. A standard 33" single-bowl undermount sink centered on the right window.
+  9. A full-height cabinet on the dining-side wall, past the end of the base run, topping out at the
+     outer wall height (where the vault starts) instead of following the slope.
 """
 
 from build123d import *
@@ -24,6 +26,7 @@ OUT = Path(__file__).parent
 WIN_L = (ex.WIN_L[0], ex.WIN_L[1], 42.0, ex.WIN_L[3])   # sill: 36" counter + a 6" splash [memory, 2026-12-10]
 COUNTER_H = 36.0          # new counters at the standard height (the old one is 35")    [assumed]
 LEFT_RUN = 96.0           # cabinets down the dining-side wall, from the window wall     [assumed]
+TALL = (36.0, 24.0)       # full-height cabinet after the base run: width, depth          [assumed]
 
 # Cooktop (Monogram ZHU36RSTSS spec sheet) and hood (Zephyr ZSI-E36DS guide p.12), shifted right
 # from the windows' midpoint (X = 104.75) until the duct cover clears the flat ceiling's edge.
@@ -52,6 +55,7 @@ glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -LEFT_RUN, 0, COUNTER_H)]          # down the dining-side wall
 sink_w, sink_d, sink_depth, sink_back = SINK
+tall = box(0, TALL[1], -LEFT_RUN, -LEFT_RUN - TALL[0], 0, ex.WALL_H)
 counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d,
                   COUNTER_H - sink_depth, COUNTER_H + 1)
 
@@ -78,6 +82,7 @@ def parts(with_ceiling=True):
         part("island end walls", end_walls, (0.95, 0.55, 0.35)),
         part("counter", counter, (0.35, 0.35, 0.38)),
         part("island", island, (0.35, 0.35, 0.38)),
+        part("tall cabinet", tall, (0.42, 0.42, 0.45)),
         part("cooktop", cooktop, (0.1, 0.1, 0.12)),
         part("hood", [canopy, cover], (0.75, 0.76, 0.78)),
     ]
