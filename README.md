@@ -7,7 +7,7 @@ measured reality.
 `python3 -m http.server` here, then open `/web/`. Looks are keyed by part color, so a
 new part color needs an entry in `LOOKS` in `web/viewer.js`.
 
-Finishes follow Rachel's "Kitchen colors" doc: white shaker uppers, oak shaker lowers, white quartz,
+Finishes follow Rachel's "Kitchen colors" doc: white shaker uppers, oak shaker lowers, white quartz counters and backsplash,
 oak strip floor, cream walls, brushed-nickel pulls. Textures in `web/tex/` are CC0:
 [WoodFloor051](https://ambientcg.com/view?id=WoodFloor051) and [Metal009](https://ambientcg.com/view?id=Metal009)
 from ambientCG, [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) and

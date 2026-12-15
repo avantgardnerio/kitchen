@@ -23,6 +23,7 @@ Changes so far (Brent, 2026-12-14):
  15. The kitchen's dropped ceiling extended toward the parlor, out to the far edge of the island walls.
  16. Stools along the island's seating side, painted drywall on its back (cheaper than an oak panel;
      Brent, 2026-12-14), a stainless sink bowl, and the fridge's four doors and handles.
+ 17. A quartz backsplash from the counters up to the wall cabinets, window sills and hood.
 
 Finishes (Rachel's "Kitchen colors" doc, 2026-12-14): white shaker uppers, wood shaker lowers, white
 quartz with a little sparkle, solid oak floor finished in place, creamy light-yellow walls, rounded
@@ -182,6 +183,19 @@ hood_z = COUNTER_H + HOOD_ABOVE
 canopy = loft([Plane.XY.offset(hood_z) * Pos(COOK_X, -HOOD_D / 2) * Rectangle(HOOD_W, HOOD_D),
                Plane.XY.offset(hood_z + HOOD_H) * Pos(COOK_X, -COVER_D / 2) * Rectangle(COVER_W, COVER_D)])
 cover = box(COOK_X - COVER_W / 2, COOK_X + COVER_W / 2, 0, -COVER_D, hood_z + HOOD_H, ex.WALL_H)
+# Quartz backsplash (Brent, 2026-12-15): a slab on the wall from the counter up to whatever is above
+# it: a wall cabinet, a window sill or the hood. A gap too narrow for a cabinet stops at the lower of
+# its neighbors.                                                                  [assumed: 3/4" slab]
+SPLASH_T = 0.75
+over = sorted([(a, b, UPPER_Z0) for a, b in spans]
+              + [(*WIN_L[:2], WIN_L[2]), (*ex.WIN_R[:2], ex.WIN_R[2]), (*hood_x, hood_z)])
+runs = []
+for (a, b, z), nxt in zip(over, over[1:] + [(ex.COUNTER_X1, ex.COUNTER_X1, UPPER_Z0)]):
+    runs.append((a, b, z))
+    if nxt[0] > b:
+        runs.append((b, nxt[0], min(z, nxt[2])))
+splash = [box(a, min(b, ex.COUNTER_X1), 0, -SPLASH_T, COUNTER_H, z) for a, b, z in runs if a < ex.COUNTER_X1]
+splash.append(box(0, SPLASH_T, -SPLASH_T, -(LEFT_RUN - FRIDGE_CUTOUT_W), COUNTER_H, UPPER_Z0))  # dining-side wall
 
 
 def parts(with_ceiling=True):
@@ -199,6 +213,7 @@ def parts(with_ceiling=True):
         part("stool seats", seats, SEAT),
         part("stool frames", frames, NICKEL),
         part("countertops", tops + [island_top], QUARTZ),
+        part("backsplash", splash, QUARTZ),
         part("fridge", fridge, (0.8, 0.8, 0.85)),
         part("dishwasher", dishwasher, (0.78, 0.78, 0.82)),
         part("dishwasher handle and kick", dw_dark, (0.1, 0.1, 0.12)),
