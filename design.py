@@ -10,6 +10,7 @@ Changes so far (Brent, 2026-12-14):
   7. Wall 2 out (with its niche counter, upper cabinet and the fridge alcove), an island in its place,
      between two matching full-height end walls: wall 1 trimmed to the island's depth, and a copy of
      it at the west end on wall 3's old line. Brent: keep the support and keep it symmetrical.
+  8. A standard 33" single-bowl undermount sink centered on the right window.
 """
 
 from build123d import *
@@ -38,6 +39,9 @@ ISLAND_CAB_D = 24.0            # base cabinets                                  
 ISLAND_TOP_D = 36.0            # top, including a 12" seating overhang                     [assumed]
 TOP_T = 1.5
 
+SINK = (33.0, 19.0, 9.0, 3.0)   # bowl width, front-to-back, depth, setback from the wall   [assumed: standard]
+SINK_X = (ex.WIN_R[0] + ex.WIN_R[1]) / 2
+
 REVEAL = 0.25             # cover to the edge of the flat ceiling                       [assumed]
 COOK_X = ex.DROPS[0][0] + REVEAL + COVER_W / 2
 
@@ -47,6 +51,9 @@ for x0, x1, sill, head in (WIN_L, ex.WIN_R):
 glass = [box(x0, x1, ex.EXT_T / 2 - 0.25, ex.EXT_T / 2 + 0.25, sill, head) for x0, x1, sill, head in (WIN_L, ex.WIN_R)]
 counter = [box(0, ex.COUNTER_X1, 0, -ex.COUNTER_D, 0, COUNTER_H),                 # window wall, corner to corner
            box(0, ex.COUNTER_D, -ex.COUNTER_D, -LEFT_RUN, 0, COUNTER_H)]          # down the dining-side wall
+sink_w, sink_d, sink_depth, sink_back = SINK
+counter[0] -= box(SINK_X - sink_w / 2, SINK_X + sink_w / 2, -sink_back, -sink_back - sink_d,
+                  COUNTER_H - sink_depth, COUNTER_H + 1)
 
 END_Y = (ISLAND_Y0, ISLAND_Y0 - ISLAND_TOP_D)
 end_walls = [ex.to_ceiling(ex.WALL1_X, ex.WALL1_X + ex.INT_T, *END_Y),     # wall 1, trimmed
@@ -90,6 +97,8 @@ if __name__ == "__main__":
           f"flat ceiling starts at X = {ex.DROPS[0][0]}; hood body clears the windows by "
           f"{COOK_X - HOOD_W / 2 - WIN_L[1]:.1f}\" / {ex.WIN_R[0] - COOK_X - HOOD_W / 2:.1f}\"; "
           f"cover {ex.WALL_H - hood_z - HOOD_H:.1f}\" tall")
+    print(f"sink: centered at X = {SINK_X}, bowl X {SINK_X - SINK[0] / 2}..{SINK_X + SINK[0] / 2}; "
+          f"counter between the cooktop and the sink: {SINK_X - SINK[0] / 2 - COOK_X - COOKTOP[0] / 2:.1f}\"")
     print(f"island: {ISLAND_X[1] - ISLAND_X[0]}\" x {ISLAND_TOP_D}\" top, {ISLAND_CAB_D}\" cabinets; "
           f"aisle to the window-wall counter: {-ISLAND_Y0 - ex.COUNTER_D}\"")
     print(f"counter: {ex.COUNTER_X1}\" along the window wall + {LEFT_RUN - ex.COUNTER_D}\" more down the dining-side wall")
