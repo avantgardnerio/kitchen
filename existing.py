@@ -172,8 +172,8 @@ def parts(with_ceiling=True):
         part("fridge", fridge, (0.8, 0.8, 0.85)),
     ]
     if with_ceiling:
-        p.append(part("vault", vault, (0.95, 0.95, 0.92)))
-        p.append(part("dropped ceiling", dropped, (0.9, 0.88, 0.8)))
+        p.append(part("vault", vault, (0.95, 0.95, 0.92), 0.15))
+        p.append(part("dropped ceiling", dropped, (0.9, 0.88, 0.8), 0.3))
     return p
 
 
